@@ -9,6 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+import certifi
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -23,7 +24,11 @@ LOG = logging.getLogger(__name__)
 
 
 def connect(url):
-    return psycopg.connect(url, connect_timeout=8, prepare_threshold=None)
+    # The binary libpq wheel can lack a system CA path on hosted Linux runners.
+    options = psycopg.conninfo.conninfo_to_dict(url)
+    if options.get("sslrootcert") == "system":
+        options.update(sslrootcert=certifi.where(), sslmode="verify-full")
+    return psycopg.connect(connect_timeout=8, prepare_threshold=None, **options)
 
 
 def values(row):
