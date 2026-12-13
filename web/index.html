@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>StockAtlas · Research</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <script defer src="/assets/icons.js"></script>
+    <script defer src="/assets/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><img src="/assets/mark.svg" width="35" height="35" alt="" />StockAtlas</a
+      >
+      <nav>
+        <button data-view="explore"><i data-i="Compass"></i>Research</button>
+        <a href="/network" class="graphlink"><i data-i="Network"></i>Full graph</a>
+        <button data-view="directory"><i data-i="Building2"></i>Companies</button>
+        <button data-view="saved">
+          <i data-i="Bookmark"></i>Watchlist<span id="savedCount"></span>
+        </button>
+      </nav>
+      <div class="tools">
+        <button data-action="compare" title="Compare companies" aria-label="Compare companies">
+          <i data-i="GitCompareArrows"></i><span>Compare</span><b id="pickCount"></b>
+        </button>
+        <button data-action="sources" title="Data sources" aria-label="Data sources">
+          <i data-i="Database"></i><span>Data sources</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="workspace">
+        <div id="toolbar">
+          <div class="query">
+            <label
+              ><i data-i="Search"></i
+              ><input
+                id="q"
+                type="text"
+                maxlength="300"
+                autocomplete="off"
+                placeholder="Company, ticker or topic…"
+                aria-label="Search all companies by name, ticker or topic"
+              /><kbd>/</kbd></label
+            >
+            <button data-action="clear" aria-label="Clear search" hidden><i data-i="X"></i></button>
+            <div id="results" class="pop" hidden></div>
+          </div>
+          <button
+            class="filter"
+            data-action="filter"
+            aria-label="Filter by sector or filing topic"
+            title="Filter by sector or filing topic"
+          >
+            <i data-i="SlidersHorizontal"></i><span>Filters</span>
+          </button>
+          <div id="filters" class="pop" hidden></div>
+        </div>
+        <div id="directory" aria-live="polite"></div>
+      </section>
+      <aside id="detail" aria-label="Company details"><p>Loading company data…</p></aside>
+    </main>
+    <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

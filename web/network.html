@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Full graph · StockAtlas</title>
+    <link rel="icon" href="/assets/mark.svg" />
+    <link rel="stylesheet" href="/assets/network.css" />
+    <script defer src="/assets/icons.js"></script>
+    <script defer src="/assets/layout.js"></script>
+    <script defer src="/assets/network.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"
+        ><img src="/assets/mark.svg" width="34" height="34" alt="" />StockAtlas</a
+      >
+      <nav>
+        <a href="/" id="return"><i data-i="Compass"></i>Research</a>
+        <a href="/network" aria-current="page"><i data-i="Network"></i>Full graph</a>
+        <a href="/?view=directory"><i data-i="Building2"></i>Companies</a>
+        <a href="/?view=saved"><i data-i="Bookmark"></i>Watchlist</a>
+      </nav>
+      <div class="tools">
+        <button id="about" title="Data sources">
+          <i data-i="Database"></i><span>Data sources</span>
+        </button>
+        <button id="save" title="Save an image of the entire graph with the current filters">
+          <i data-i="Download"></i><span>Export PNG</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="bar">
+        <div class="lookup">
+          <label
+            ><i data-i="Search"></i
+            ><input
+              id="q"
+              type="search"
+              placeholder="Search this graph"
+              aria-label="Search visible companies by name or ticker"
+              autocomplete="off"
+            /><kbd>/</kbd></label
+          >
+          <div id="results" hidden></div>
+        </div>
+        <div class="switch" id="scope" role="group" aria-label="Filter companies">
+          <label title="Positive reported market cap below $300 million"
+            ><input id="micro" type="checkbox" />Microcaps</label
+          >
+          <label id="coverageFilter"
+            ><input id="filings" type="checkbox" /><span
+              ><span class="prefix">With </span>SEC filing text</span
+            ></label
+          >
+        </div>
+        <div class="filters">
+          <label
+            ><i data-i="Layers"></i
+            ><select id="mode" aria-label="Group by">
+              <option value="industry">Industries</option>
+              <option value="topics">Filing topics</option></select
+            ><i data-i="ChevronDown"></i
+          ></label>
+          <label
+            ><i data-i="SlidersHorizontal"></i
+            ><select id="sector" aria-label="Filter by sector">
+              <option value="">All sectors</option></select
+            ><i data-i="ChevronDown"></i
+          ></label>
+        </div>
+      </div>
+      <canvas
+        tabindex="0"
+        id="graph"
+        aria-label="Company network. Drag to pan, scroll or pinch to zoom. Use the search field to locate a company."
+      ></canvas>
+      <section id="summary">
+        <div id="total" role="status">Loading the graph…</div>
+        <div id="hint"></div>
+      </section>
+      <div class="zoom">
+        <div>
+          <button id="out" aria-label="Zoom out"><i data-i="Minus"></i></button
+          ><button id="reset" title="Reset zoom and position">100%</button
+          ><button id="in" aria-label="Zoom in"><i data-i="Plus"></i></button>
+        </div>
+        <button id="fit" title="Fit graph"><i data-i="Scan"></i></button>
+        <button id="expand" title="Toggle full screen"><i data-i="Maximize"></i></button>
+      </div>
+      <div id="tip" hidden></div>
+      <aside id="panel" hidden></aside>
+      <div id="error" hidden></div>
+    </main>
+    <dialog id="dialog">
+      <div class="row">
+        <h2>How to read the graph</h2>
+        <button id="closeInfo" aria-label="Close"><i data-i="X"></i></button>
+      </div>
+      <p id="coverage"></p>
+      <p>
+        <strong>Industries.</strong> Each dot is a company. Larger dots indicate higher market value.
+        Lines connect companies to industries and industries to sectors. A thin line between sectors
+        means some companies in those sectors share an SEC industry category.
+      </p>
+      <p>
+        <strong>With SEC filing text</strong> keeps companies for which StockAtlas has at least one
+        passage from an annual report. A company can have reports on SEC.gov even if we have no text for
+        it here.
+      </p>
+      <p>
+        <strong>Filing topics.</strong> Each line connects a company to a topic in its annual report. A
+        company appears once, near a less common topic it mentions. Select a company to read the
+        passages. A mention may refer to a competitor or a risk. Shared topics alone don’t show that
+        companies work together. This view requires filing text. Switching back to Industries restores
+        your previous filter.
+      </p>
+      <p id="dates"></p>
+      <p>
+        <a
+          href="https://github.com/JANalytics/us-stock-universe/tree/6b18204fb85f95e4c877efa4e0018440bfd1c09d"
+          >Company directory</a
+        >
+        ·
+        <a
+          href="https://github.com/zyhe16/top-us-stock-tickers/tree/c5560fd3c80f6a5725f263ef478982cee198b829"
+          >Nasdaq market data</a
+        >
+        ·
+        <a href="https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020"
+          >Filing archive</a
+        >
+        ·
+        <a
+          href="https://www.investor.gov/introduction-investing/investing-basics/glossary/microcap-stock"
+          >Microcap definition</a
+        >
+      </p>
+      <p>
+        Drag to pan. Scroll, pinch or use + and − to zoom. Press / to search, or 0 to fit the graph.
+        Selecting an industry or topic shows its members.
+      </p>
+    </dialog>
+  </body>
+</html>

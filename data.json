@@ -1,0 +1,422 @@
+[
+  {
+    "ticker": "VRT",
+    "name": "Vertiv Holdings Co",
+    "industry": "Critical digital infrastructure",
+    "activities": [
+      {
+        "label": "critical-power",
+        "role": "provides",
+        "quote": "AC and DC power management",
+        "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828025005905/vrt-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "backup-power",
+        "role": "provides",
+        "quote": "single phase UPS",
+        "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828025005905/vrt-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-cooling",
+        "role": "provides",
+        "quote": "thermal management products",
+        "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828025005905/vrt-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "MOD",
+    "name": "Modine Manufacturing Company",
+    "industry": "Thermal management and cooling",
+    "activities": [
+      {
+        "label": "data-center-cooling",
+        "role": "provides",
+        "quote": "cooling solutions for data centers",
+        "url": "https://www.sec.gov/Archives/edgar/data/67347/000155837025008058/mod-20250331x10k.htm",
+        "date": "FY2025 ended 2025-03-31"
+      },
+      {
+        "label": "liquid-cooling",
+        "role": "provides",
+        "quote": "liquid cooling solutions for high-density computing",
+        "url": "https://www.sec.gov/Archives/edgar/data/67347/000155837025008058/mod-20250331x10k.htm",
+        "date": "FY2025 ended 2025-03-31"
+      }
+    ]
+  },
+  {
+    "ticker": "HUBB",
+    "name": "Hubbell Incorporated",
+    "industry": "Electrical equipment and grid infrastructure",
+    "activities": [
+      {
+        "label": "data-center-power-modules",
+        "role": "manufactures",
+        "quote": "factory built modular power solutions for applications in the data center market",
+        "url": "https://www.sec.gov/Archives/edgar/data/48898/000162828025005311/hubb-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "grid-electrical-equipment",
+        "role": "serves",
+        "quote": "utility distribution, utility transmission and utility substation",
+        "url": "https://www.sec.gov/Archives/edgar/data/48898/000162828025005311/hubb-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "GNRC",
+    "name": "Generac Holdings Inc.",
+    "industry": "Power generation and backup systems",
+    "activities": [
+      {
+        "label": "backup-power",
+        "role": "supplies",
+        "quote": "industrial standby generators are primarily used as emergency backup",
+        "url": "https://www.sec.gov/Archives/edgar/data/1474735/000143774925004353/gnrc20241231_10k.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-facility-services",
+        "role": "provides",
+        "quote": "data center and telecom facility design and build",
+        "url": "https://www.sec.gov/Archives/edgar/data/1474735/000143774925004353/gnrc20241231_10k.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "SMCI",
+    "name": "Super Micro Computer, Inc.",
+    "industry": "Servers, storage, and data center systems",
+    "activities": [
+      {
+        "label": "data-center-servers",
+        "role": "builds",
+        "quote": "air cooled and liquid cooled AI Servers",
+        "url": "https://www.sec.gov/Archives/edgar/data/1375365/000137536525000004/smci-20240630.htm",
+        "date": "FY2024 ended 2024-06-30"
+      },
+      {
+        "label": "liquid-cooling",
+        "role": "manufactures",
+        "quote": "Cooling Distribution Units, Cooling Distribution Manifolds",
+        "url": "https://www.sec.gov/Archives/edgar/data/1375365/000137536525000004/smci-20240630.htm",
+        "date": "FY2024 ended 2024-06-30"
+      }
+    ]
+  },
+  {
+    "ticker": "ANET",
+    "name": "Arista Networks, Inc.",
+    "industry": "Networking equipment and software",
+    "activities": [
+      {
+        "label": "data-center-networking",
+        "role": "provides",
+        "quote": "networking for large AI, data center, campus and routing environments",
+        "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653225000028/anet-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "ethernet-switching",
+        "role": "supplies",
+        "quote": "Ethernet switching and routing platforms",
+        "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653225000028/anet-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "DELL",
+    "name": "Dell Technologies Inc.",
+    "industry": "Enterprise servers, storage, and networking",
+    "activities": [
+      {
+        "label": "data-center-servers",
+        "role": "supplies",
+        "quote": "high-performance general-purpose and AI-optimized servers",
+        "url": "https://www.sec.gov/Archives/edgar/data/1571996/000157199625000034/dell-20250131.htm",
+        "date": "FY2025 ended 2025-01-31"
+      },
+      {
+        "label": "data-center-networking",
+        "role": "supplies",
+        "quote": "data center and edge networking switches",
+        "url": "https://www.sec.gov/Archives/edgar/data/1571996/000157199625000034/dell-20250131.htm",
+        "date": "FY2025 ended 2025-01-31"
+      }
+    ]
+  },
+  {
+    "ticker": "NVDA",
+    "name": "NVIDIA Corporation",
+    "industry": "Semiconductors and accelerated computing",
+    "activities": [
+      {
+        "label": "gpu-accelerated-computing",
+        "role": "designs",
+        "quote": "Data Center accelerated computing platforms",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/nvda-20240128.htm",
+        "date": "FY2024 ended 2024-01-28"
+      },
+      {
+        "label": "data-center-networking",
+        "role": "provides",
+        "quote": "end-to-end networking platforms",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581024000029/nvda-20240128.htm",
+        "date": "FY2024 ended 2024-01-28"
+      }
+    ]
+  },
+  {
+    "ticker": "INTC",
+    "name": "Intel Corporation",
+    "industry": "Semiconductors and data center processors",
+    "activities": [
+      {
+        "label": "data-center-processors",
+        "role": "designs",
+        "quote": "advanced CPUs for the data center, the network, and the edge",
+        "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086325000009/intc-20241228.htm",
+        "date": "FY2024 ended 2024-12-28"
+      },
+      {
+        "label": "semiconductor-manufacturing",
+        "role": "manufactures",
+        "quote": "manufacture many of our semiconductor product offerings",
+        "url": "https://www.sec.gov/Archives/edgar/data/50863/000005086325000009/intc-20241228.htm",
+        "date": "FY2024 ended 2024-12-28"
+      }
+    ]
+  },
+  {
+    "ticker": "MU",
+    "name": "Micron Technology, Inc.",
+    "industry": "Memory and storage semiconductors",
+    "activities": [
+      {
+        "label": "data-center-memory",
+        "role": "supplies",
+        "quote": "memory products and solutions sold into the data center",
+        "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312524000027/mu-20240829.htm",
+        "date": "FY2024 ended 2024-08-29"
+      },
+      {
+        "label": "data-center-storage",
+        "role": "supplies",
+        "quote": "SSDs and component-level storage solutions sold into the data center",
+        "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312524000027/mu-20240829.htm",
+        "date": "FY2024 ended 2024-08-29"
+      }
+    ]
+  },
+  {
+    "ticker": "EQIX",
+    "name": "Equinix, Inc.",
+    "industry": "Data center colocation and interconnection",
+    "activities": [
+      {
+        "label": "data-center-colocation",
+        "role": "operates",
+        "quote": "carrier-neutral colocation data centers",
+        "url": "https://www.sec.gov/Archives/edgar/data/1101239/000162828025005126/eqix-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-interconnection",
+        "role": "connects",
+        "quote": "directly and securely interconnect to each other",
+        "url": "https://www.sec.gov/Archives/edgar/data/1101239/000162828025005126/eqix-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "DLR",
+    "name": "Digital Realty Trust, Inc.",
+    "industry": "Data center real estate and colocation",
+    "activities": [
+      {
+        "label": "data-center-colocation",
+        "role": "operates",
+        "quote": "data center, colocation and interconnection solutions",
+        "url": "https://www.sec.gov/Archives/edgar/data/1297996/000155837025001424/dlr-20241231x10k.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-cooling",
+        "role": "equips",
+        "quote": "equipped to meet the power and cooling requirements",
+        "url": "https://www.sec.gov/Archives/edgar/data/1297996/000155837025001424/dlr-20241231x10k.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "AMAT",
+    "name": "Applied Materials, Inc.",
+    "industry": "Semiconductor manufacturing equipment",
+    "activities": [
+      {
+        "label": "semiconductor-manufacturing",
+        "role": "supplies",
+        "quote": "critical wafer fabrication and display fabrication tools",
+        "url": "https://www.sec.gov/Archives/edgar/data/6951/000000695124000044/amat-20241027.htm",
+        "date": "FY2024 ended 2024-10-27"
+      }
+    ]
+  },
+  {
+    "ticker": "LRCX",
+    "name": "Lam Research Corporation",
+    "industry": "Wafer fabrication equipment",
+    "activities": [
+      {
+        "label": "semiconductor-manufacturing",
+        "role": "supplies",
+        "quote": "wafer fabrication equipment and services to the semiconductor industry",
+        "url": "https://www.sec.gov/Archives/edgar/data/707549/000070754925000075/lrcx-20250629.htm",
+        "date": "FY2025 ended 2025-06-29"
+      },
+      {
+        "label": "semiconductor-process-support",
+        "role": "supports",
+        "quote": "deposition, etch, and clean markets",
+        "url": "https://www.sec.gov/Archives/edgar/data/707549/000070754925000075/lrcx-20250629.htm",
+        "date": "FY2025 ended 2025-06-29"
+      }
+    ]
+  },
+  {
+    "ticker": "KLAC",
+    "name": "KLA Corporation",
+    "industry": "Semiconductor process control equipment",
+    "activities": [
+      {
+        "label": "semiconductor-manufacturing",
+        "role": "supplies",
+        "quote": "process control and yield management solutions",
+        "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920124000021/klac-20240630.htm",
+        "date": "FY2024 ended 2024-06-30"
+      },
+      {
+        "label": "semiconductor-process-control",
+        "role": "supports",
+        "quote": "inspection and metrology products",
+        "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920124000021/klac-20240630.htm",
+        "date": "FY2024 ended 2024-06-30"
+      }
+    ]
+  },
+  {
+    "ticker": "AVGO",
+    "name": "Broadcom Inc.",
+    "industry": "Semiconductors and networking infrastructure software",
+    "activities": [
+      {
+        "label": "data-center-networking",
+        "role": "supplies",
+        "quote": "optimized for AI data center, service provider and enterprise networks",
+        "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016824000139/avgo-20241103.htm",
+        "date": "FY2024 ended 2024-11-03"
+      },
+      {
+        "label": "ethernet-switching",
+        "role": "supplies",
+        "quote": "switching silicon supports advanced protocols",
+        "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016824000139/avgo-20241103.htm",
+        "date": "FY2024 ended 2024-11-03"
+      }
+    ]
+  },
+  {
+    "ticker": "MRVL",
+    "name": "Marvell Technology, Inc.",
+    "industry": "Data infrastructure semiconductors",
+    "activities": [
+      {
+        "label": "data-center-interconnection",
+        "role": "supplies",
+        "quote": "interconnect semiconductor solutions for inside cloud data centers",
+        "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000057/mrvl-20250201.htm",
+        "date": "FY2025 ended 2025-02-01"
+      },
+      {
+        "label": "data-center-networking",
+        "role": "supplies",
+        "quote": "switch portfolio is optimized for cloud data centers",
+        "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000057/mrvl-20250201.htm",
+        "date": "FY2025 ended 2025-02-01"
+      }
+    ]
+  },
+  {
+    "ticker": "GLW",
+    "name": "Corning Incorporated",
+    "industry": "Optical fiber and communications equipment",
+    "activities": [
+      {
+        "label": "data-center-interconnection",
+        "role": "provides",
+        "quote": "fiber and connectivity products inside and between data centers",
+        "url": "https://www.sec.gov/Archives/edgar/data/24741/000162828025005347/glw-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-networking",
+        "role": "supplies",
+        "quote": "high-density pre-connectorized cabling solutions for data center applications",
+        "url": "https://www.sec.gov/Archives/edgar/data/24741/000162828025005347/glw-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "CAT",
+    "name": "Caterpillar Inc.",
+    "industry": "Power generation and heavy equipment",
+    "activities": [
+      {
+        "label": "backup-power",
+        "role": "supplies",
+        "quote": "prime and backup power applications",
+        "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823025000008/cat-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      },
+      {
+        "label": "data-center-power-generation",
+        "role": "supplies",
+        "quote": "large reciprocating engines, primarily data center applications",
+        "url": "https://www.sec.gov/Archives/edgar/data/18230/000001823025000008/cat-20241231.htm",
+        "date": "FY2024 ended 2024-12-31"
+      }
+    ]
+  },
+  {
+    "ticker": "CIEN",
+    "name": "Ciena Corporation",
+    "industry": "Optical networking and communications systems",
+    "activities": [
+      {
+        "label": "data-center-interconnection",
+        "role": "provides",
+        "quote": "data center interconnect networks",
+        "url": "https://www.sec.gov/Archives/edgar/data/936395/000093639524000044/cien-20241102.htm",
+        "date": "FY2024 ended 2024-11-02"
+      },
+      {
+        "label": "data-center-networking",
+        "role": "provides",
+        "quote": "products that support long haul and regional networks, submarine and data center interconnect networks",
+        "url": "https://www.sec.gov/Archives/edgar/data/936395/000093639524000044/cien-20241102.htm",
+        "date": "FY2024 ended 2024-11-02"
+      }
+    ]
+  }
+]

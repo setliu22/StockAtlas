@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>StockAtlas • Company explorer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./" aria-label="StockAtlas home"
+        ><svg viewBox="0 0 38 38" width="36" height="36">
+          <rect width="38" height="38" rx="11" fill="#304de2" />
+          <path d="M8 26 17 10 29 23 8 26" stroke="white" stroke-width="2" fill="none" />
+          <g fill="white" stroke="#304de2">
+            <circle cx="8" cy="26" r="4" />
+            <circle cx="17" cy="10" r="5" />
+            <circle cx="29" cy="23" r="4" />
+          </g></svg
+        >StockAtlas</a
+      >
+      <label class="search"
+        ><i data-i="search"></i
+        ><input
+          id="query"
+          type="search"
+          placeholder="Search companies, products or activities…"
+          aria-label="Search companies and activities"
+        /><kbd>/</kbd></label
+      >
+      <div class="actions">
+        <button id="compare">Compare <span id="compareCount">0</span></button
+        ><button id="info"><i data-i="book"></i> Sources</button>
+      </div>
+    </header>
+    <nav>
+      <div id="tabs">
+        <button data-view="graph"><i data-i="graph"></i>Graph</button
+        ><button data-view="map"><i data-i="map"></i>Similarity map</button
+        ><button data-view="list"><i data-i="list"></i>Results</button>
+      </div>
+      <div class="actions">
+        <button id="semantic" hidden>Explore by meaning</button
+        ><button id="filters"><i data-i="filter"></i>Filters</button>
+      </div>
+      <div id="filterpanel" hidden>
+        <b>Filter companies</b><label>Industry<select id="industry"></select></label
+        ><label>Company role<select id="role"></select></label
+        ><label>Activity<select id="activity"></select></label><button id="reset">Clear filters</button>
+      </div>
+    </nav>
+    <main>
+      <section id="workspace">
+        <div class="summary">
+          <strong id="heading">Company network</strong><small id="count" aria-live="polite"></small>
+        </div>
+        <div id="scope" hidden><button id="all">All activities</button></div>
+        <div id="viewport" aria-label="Interactive company network">
+          <div id="world">
+            <svg id="links"></svg>
+            <div id="nodes"></div>
+          </div>
+        </div>
+        <div id="results" hidden></div>
+        <div id="empty" hidden>
+          <h2>No matching companies</h2>
+          <p>Try a broader search or clear your filters.</p>
+          <button id="clear">Clear all</button>
+        </div>
+        <div id="legend"></div>
+        <div id="zoom">
+          <button id="minus" aria-label="Zoom out">−</button
+          ><button id="fit" title="Fit to screen"></button
+          ><button id="plus" aria-label="Zoom in">+</button
+          ><button id="recenter" aria-label="Reset layout"><i data-i="fit"></i></button>
+        </div>
+      </section>
+      <aside id="detail"></aside>
+    </main>
+    <dialog id="discovery" aria-labelledby="discoveryTitle">
+      <form method="dialog"><button class="close" aria-label="Close suggestions">×</button></form>
+      <h2 id="discoveryTitle">Explore by meaning</h2>
+      <p>
+        These suggestions use the full sample, even when you filter the graph. Read each passage to
+        check the company’s role. Select a result to open the company and its source.
+      </p>
+      <form id="meaningForm" hidden>
+        <input
+          id="meaningQuery"
+          aria-label="Describe an activity"
+          placeholder="e.g. equipment that keeps servers cold"
+          required
+          maxlength="500"
+        />
+        <select id="meaningMethod" aria-label="Search method">
+          <option value="hybrid">Keywords + meaning</option>
+          <option value="dense">Meaning only</option>
+        </select>
+        <button id="runMeaning">Search</button>
+      </form>
+      <p id="meaningStatus" role="status"></p>
+      <div id="neighbors"></div>
+    </dialog>
+    <dialog id="comparison" aria-labelledby="compareTitle">
+      <form method="dialog"><button class="close" aria-label="Close comparison">×</button></form>
+      <h2 id="compareTitle">Compare companies</h2>
+      <p>
+        Shared activities appear first. “No passage” means this sample has no filing text that links the
+        company to that activity.
+      </p>
+      <div class="actions">
+        <select id="addPick" aria-label="Add company to comparison"></select
+        ><button id="download">Save as JSON</button>
+      </div>
+      <div id="matrix"></div>
+    </dialog>
+    <dialog id="about">
+      <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      <h2>Sources & methods</h2>
+      <p id="coverage"></p>
+      <p>
+        The graph opens with activities shared by several companies. Choose All activities to include
+        those mentioned by only one company. Select a line to read the filing passage. Supported
+        browsers highlight matching text in the source filing. If highlighting fails, search the filing
+        for the quoted words. We group similar descriptions under one activity. Sharing an activity or
+        industry alone doesn’t mean two companies work together.
+      </p>
+      <p>
+        Search covers only the companies in this demo. <span id="mapMethod"></span> On the similarity
+        map, nearby companies tend to describe similar activities. Distances are approximate. On the
+        graph, follow the lines to see what companies have in common.
+      </p>
+      <p>
+        Drag a node to move it, drag the background to pan, or scroll to zoom. Press / to search. Use
+        Results to review the ranked list.
+      </p>
+      <div id="sources"></div>
+    </dialog>
+    <script src="engine.js"></script>
+    <script src="neural/vectors.js"></script>
+    <script src="neural/explore.js"></script>
+    <script src="compare.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

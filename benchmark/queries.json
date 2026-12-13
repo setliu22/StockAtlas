@@ -1,0 +1,18 @@
+[
+  ["data center cooling",{"MOD":3,"VRT":3,"SMCI":3,"DLR":1}],
+  ["liquid cooling",{"MOD":3,"SMCI":3}],
+  ["backup power",{"VRT":3,"GNRC":3}],
+  ["server equipment",{"DELL":3,"SMCI":3}],
+  ["Ethernet switches",{"ANET":3,"DELL":2}],
+  ["data center networking",{"ANET":3,"DELL":3,"NVDA":3}],
+  ["colocation",{"DLR":3,"EQIX":3}],
+  ["industrial standby generators",{"GNRC":3}],
+  ["GPUs",{"NVDA":3}],
+  ["data center memory",{"MU":3}],
+  ["companies that manufacture chips",{"INTC":3}],
+  ["electric grid equipment",{"HUBB":3}],
+  ["companies that keep servers cold",{"MOD":3,"SMCI":3,"VRT":3,"DLR":1}],
+  ["data center storage",{"MU":3}],
+  ["nuclear power plants",{}],
+  ["upscale casual dining",{}]
+]

@@ -1,0 +1,259 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from pipeline import store
+from pipeline.extract import extract
+from server import create_app
+
+
+class GraphSync(unittest.TestCase):
+    def setUp(self):
+        self.db = store.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.rows = {
+            "123": dict(
+                cik="123",
+                ticker="TEST",
+                name="Test",
+                sector="Tech",
+                industry="Chips",
+                aliases=[],
+                location="",
+                filings=[
+                    dict(
+                        url="https://www.sec.gov/Archives/edgar/data/123/123/test.htm",
+                        date="2025-01-14",
+                        mentions=[
+                            dict(
+                                label="Cloud computing",
+                                quote="We provide cloud computing.",
+                                hits=1,
+                            )
+                        ],
+                    )
+                ],
+            )
+        }
+
+    def test_safe_replay_and_corrections(self):
+        self.assertEqual(store.sync(self.db, self.rows), 1)
+        self.assertEqual(store.sync(self.db, self.rows), 0)
+        self.rows["123"]["filings"][0]["mentions"][0]["quote"] = (
+            "Our products include enterprise platforms."
+        )
+        self.assertEqual(store.sync(self.db, self.rows), 1)
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM evidence").fetchone()[0], 1
+        )
+        self.assertFalse(
+            self.db.execute(
+                "SELECT * FROM search WHERE search MATCH 'provide'"
+            ).fetchone()
+        )
+        self.assertTrue(
+            self.db.execute(
+                "SELECT * FROM search WHERE search MATCH 'platform'"
+            ).fetchone()
+        )
+        self.assertFalse(self.db.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_identity_mismatch_rolls_back(self):
+        store.sync(self.db, self.rows)
+        f = self.rows["123"]["filings"][0]
+        f["url"] = f["url"].replace("/123/123", "/456/123")
+        with self.assertRaises(ValueError):
+            store.sync(self.db, self.rows)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM edges").fetchone()[0], 1)
+
+    def test_mentions_have_literal_evidence(self):
+        text = "We offer liquid cooling and heat transfer for data centers. " * 6
+        mentions = extract(text)
+        self.assertEqual(
+            {m["label"] for m in mentions}, {"Liquid cooling", "Data centers"}
+        )
+        for m in mentions:
+            self.assertIn(m["quote"], text)
+            self.assertEqual(m["hits"], 6)
+        self.assertFalse(extract("Air travel to the European market."))
+
+
+class WebAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.client = create_app(Path(tmp.name) / "db").test_client()
+
+    def test_coverage(self):
+        catalog = self.client.get("/api/catalog").get_json()
+        self.assertGreaterEqual(len(catalog["companies"]), 4800)
+        self.assertGreater(catalog["evidence"], 7700)
+        self.assertEqual(catalog["reviewed"], 40)
+        self.assertEqual(
+            len({c["cik"] for c in catalog["companies"]}), len(catalog["companies"])
+        )
+
+    def test_company_identity_and_phrases(self):
+        for q, t in [("Apple", "AAPL"), ("GOOG", "GOOGL"), ("NVDA", "NVDA")]:
+            results = self.client.get("/api/search", query_string={"q": q}).get_json()
+            self.assertEqual(results[0]["ticker"], t)
+        results = self.client.get("/api/search?q=liquid+cooling").get_json()
+        self.assertIn("MOD", [r["ticker"] for r in results[:4]])
+        self.assertEqual(
+            self.client.get("/api/search?q=AI").get_json()[1]["match"]["topic"],
+            "Artificial intelligence",
+        )
+
+    def test_semantic(self):
+        if not self.client.get("/api/catalog").get_json()["semantic"]:
+            self.skipTest("Bundled encoder or embeddings not present")
+        for mode in ("meaning", "hybrid"):
+            results = self.client.get(
+                "/api/search?q=liquid+cooling&mode=" + mode
+            ).get_json()
+            self.assertTrue(results)
+            self.assertTrue(
+                all(r["ticker"] == r["match"]["ticker"] for r in results if r["match"])
+            )
+        self.assertEqual(self.client.get("/api/map").status_code, 404)
+
+    def test_peer_scoring(self):
+        for ticker in ("NVDA", "LMT", "XEL", "AAME", "AI"):
+            rows = self.client.get("/api/peers/" + ticker).get_json()
+            self.assertTrue(rows)
+            symbols = {r["ticker"] for r in rows}
+            self.assertNotIn(ticker, symbols)
+            self.assertEqual(len(rows), len(symbols))
+            scores = [r["score"] for r in rows]
+            self.assertEqual(scores, sorted(scores, reverse=True))
+            for r in rows:
+                self.assertEqual(
+                    r["score"], r["classification"] + r["topics"] + r["text"]
+                )
+                self.assertTrue(0 < r["score"] <= 100)
+                if not r["fields"]:
+                    self.assertGreaterEqual(len(r["shared"]), 2)
+                if not r["evidence"]:
+                    self.assertEqual(r["score"], r["classification"])
+            if ticker == "AI":
+                self.assertTrue(all(not r["evidence"] for r in rows))
+        self.assertEqual(self.client.get("/api/peers/no-company").status_code, 404)
+
+    def test_peer_examples(self):
+        for t, anchors in [
+            ("LMT", {"NOC", "GD", "LHX"}),
+            ("XEL", {"CMS", "AEE"}),
+            ("NVDA", {"AMD", "INTC"}),
+            ("AAME", {"GL", "MET"}),
+        ]:
+            rows = self.client.get("/api/peers/" + t).get_json()
+            self.assertTrue(anchors.issubset({r["ticker"] for r in rows[:6]}))
+        self.assertNotIn(
+            "Health coverage",
+            self.client.get("/api/company/XEL").get_json()["company"]["topics"],
+        )
+        self.assertEqual(
+            self.client.get("/api/search?q=AI").get_json()[0]["ticker"], "AI"
+        )
+
+    def test_path_witnesses(self):
+        edges = self.client.get("/api/path?from=NVDA&to=VRT&reviewed=1").get_json()[
+            "edges"
+        ]
+        self.assertEqual(edges[0]["ticker"], "NVDA")
+        self.assertEqual(edges[-1]["ticker"], "VRT")
+        self.assertGreaterEqual(len(edges), 4)
+        for i, e in enumerate(edges):
+            self.assertNotEqual(e["role"], "mentions")
+            self.assertTrue(e["quote"])
+            self.assertEqual(e["topic"], edges[i ^ 1]["topic"])
+            if i > 0 and i % 2 == 0:
+                self.assertEqual(e["ticker"], edges[i - 1]["ticker"])
+        self.assertEqual(
+            self.client.get("/api/path?from=HUBB&to=VRT&reviewed=1").get_json()[
+                "edges"
+            ],
+            [],
+        )
+
+    def test_indirect_results_exclude_direct(self):
+        direct = {
+            x["ticker"]
+            for x in self.client.get("/api/search?q=liquid+cooling").get_json()
+        }
+        rows = self.client.get("/api/discover?q=liquid+cooling").get_json()
+        self.assertTrue(rows)
+        for r in rows:
+            self.assertNotIn(r["ticker"], direct)
+            self.assertIn(r["via"], direct)
+            self.assertEqual([e["ticker"] for e in r["edges"]], [r["via"], r["ticker"]])
+            self.assertTrue(all(e["topic"] == r["topic"] for e in r["edges"]))
+
+    def test_relationship_search(self):
+        q = "companies that indirectly benefit from increasing nuclear energy demand"
+        data = self.client.get(
+            "/api/relationships", query_string={"q": q, "minimum": 2}
+        ).get_json()
+        self.assertGreater(data["reports"], 3500)
+        self.assertGreater(data["relationships"], 300)
+        cred = next(r for r in data["results"] if r["ticker"] == "CRDO")
+        self.assertEqual(cred["path"], ["CEG", "MSFT", "CRDO"])
+        self.assertIn("nuclear energy", cred["seed"]["quote"])
+        self.assertEqual([e["ticker"] for e in cred["steps"]], ["CEG", "CRDO"])
+        self.assertEqual(cred["steps"][0]["kind"], "power agreement")
+        self.assertTrue(all(len(r["steps"]) >= 2 for r in data["results"]))
+        historical = self.client.get(
+            "/api/relationships?q=CEG&asOf=2025-12-31&hops=1"
+        ).get_json()
+        self.assertEqual([r["ticker"] for r in historical["results"]], ["MSFT"])
+        self.assertEqual(self.client.get("/healthz").status_code, 200)
+        for param in [
+            "hops=0",
+            "hops=4",
+            "minimum=2&hops=1",
+            "direction=wrong",
+            "asOf=2025-02-30",
+        ]:
+            self.assertEqual(
+                self.client.get("/api/relationships?q=CEG&" + param).status_code, 400
+            )
+
+    def test_bounds_and_private_paths(self):
+        for path in [
+            "/api/path?from=NVDA&to=NVDA",
+            "/api/search?q=",
+            "/api/search?q=x&mode=unknown",
+            "/api/search?q=" + "x" * 301,
+        ]:
+            self.assertEqual(self.client.get(path).status_code, 400)
+        for path in [
+            "/api/company/no-such-ticker",
+            "/instance/atlas.db",
+            "/assets/../server.py",
+        ]:
+            self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_full_network(self):
+        data = self.client.get("/api/network").get_json()
+        rows = data["companies"]
+        self.assertEqual(len(rows), len({r["cik"] for r in rows}))
+        self.assertTrue(len(rows) > 4500)
+        catalog = self.client.get("/api/catalog").get_json()["companies"]
+        self.assertEqual(
+            {c["explorer"]: c["topics"] for c in rows},
+            {c["ticker"]: c["topics"] for c in catalog},
+        )
+        self.assertEqual(data["ceiling"], 300000000)
+        micro = [c for c in rows if 0 < (c["cap"] or 0) < data["ceiling"]]
+        self.assertGreater(len(micro), 1750)
+        self.assertGreater(sum(bool(c["topics"]) for c in micro), 1200)
+        for t in ["XEL", "AAME"]:
+            c = next(c for c in rows if c["ticker"] == t)
+            edges = self.client.get("/api/network/" + c["cik"]).get_json()
+            self.assertTrue(edges)
+            self.assertEqual(set(c["topics"]), {e["topic"] for e in edges})
+            self.assertTrue(
+                all("/data/" + c["cik"] + "/" in e["url"] and e["quote"] for e in edges)
+            )
+        self.assertEqual(self.client.get("/api/network/unknown").status_code, 404)
