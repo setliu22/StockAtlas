@@ -40,7 +40,7 @@ Energy	Liquefied Natural Gas
 Energy	Nuclear Energy Development
 Energy	Oil & Gas Equipment & Services	1381 1382 1389 3533	Oil & Gas Equipment & Services
 Energy	Oil & Gas Production	1311 6792	Oil & Gas Exploration & Production
-Energy	Oil & Gas Storage & Transportation	4610 4922	Oil & Gas Storage & Transportation
+Energy	Oil & Gas Storage & Transportation	4610 4922 5171	Oil & Gas Storage & Transportation
 Energy	Renewable Fuels
 Finance	Asset Management & Investments	6282 6799	Asset Management & Custody Banks|Multi-Sector Holdings
 Finance	Banks	6021 6022 6029 6035 6036	Diversified Banks|Regional Banks
@@ -83,7 +83,7 @@ Technology	Semiconductors	3674	Semiconductors
 Technology	Software	7371 7372	Application Software|Systems Software
 Technology	Technology Distribution	5045 5065	Technology Distributors
 Technology	Technology Licensing	6794
-Utilities	Electric Utilities & Power Producers	4911	Electric Utilities|Independent Power Producers & Energy Traders
+Utilities	Electric Utilities & Power Producers	4911 4991	Electric Utilities|Independent Power Producers & Energy Traders
 Utilities	Gas Utilities	4923 4924	Gas Utilities
 Utilities	Multi-Utilities	4900 4931 4932	Multi-Utilities
 Utilities	Water Utilities	4941	Water Utilities

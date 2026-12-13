@@ -1,0 +1,28 @@
+name: Discover SEC listings
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sec-listings
+  cancel-in-progress: false
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-refresh.txt
+      - name: Verify and add new exchange-listed issuers
+        env:
+          ATLAS_INGEST_URL: ${{ secrets.ATLAS_INGEST_URL }}
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: python -m pipeline.listings

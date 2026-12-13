@@ -7,6 +7,7 @@
     <link rel="icon" href="/assets/mark.svg" />
     <link rel="stylesheet" href="/assets/network.css" />
     <script defer src="/assets/icons.js"></script>
+    <script defer src="/assets/market.js"></script>
     <script defer src="/assets/layout.js"></script>
     <script defer src="/assets/network.js"></script>
   </head>
@@ -46,9 +47,14 @@
           <div id="results" hidden></div>
         </div>
         <div class="switch" id="scope" role="group" aria-label="Filter companies">
-          <label title="Positive reported market cap below $300 million"
-            ><input id="micro" type="checkbox" />Microcaps</label
-          >
+          <label id="sizeFilter" title="Microcaps include companies with unknown market caps">
+            <select id="size" aria-label="Filter by market cap">
+              <option value="">All sizes</option>
+              <option value="micro">Microcaps only</option>
+              <option value="exclude">Exclude microcaps</option>
+            </select>
+            <i data-i="ChevronDown"></i>
+          </label>
           <label id="coverageFilter"
             ><input id="filings" type="checkbox" /><span
               ><span class="prefix">With </span>SEC filing text</span

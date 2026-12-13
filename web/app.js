@@ -44,6 +44,7 @@ const opts = (list, value) =>
 const state = {
   t: 'NVDA',
   view: 'explore',
+  charts: false,
 
   sector: '',
   scope: '',
@@ -66,8 +67,8 @@ const money = (n) =>
   n > 0
     ? '$' +
       new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
-    : '—';
-const micro = (c) => c.cap > 0 && c.cap < catalog.ceiling;
+    : 'Unknown';
+const micro = (c) => market.micro(c, catalog.ceiling);
 const coverage = (c) => c.topics.length > 0;
 const pageSize = 30;
 let saved = [],
@@ -122,7 +123,8 @@ const identity = (t) =>
   '</small></span>';
 function listSource() {
   if (state.view === 'explore') return peers;
-  if (state.view === 'saved') return saved.map((t) => companies[t]);
+  if (state.view === 'saved')
+    return saved.filter((t) => Object.hasOwn(companies, t)).map((t) => companies[t]);
   return catalog.companies;
 }
 
@@ -164,7 +166,7 @@ function listControls(source, rows) {
         `<button class="tag" data-clear="${key}" aria-label="Remove ${name.toLowerCase()} filter ${esc(state[key])}">${esc(state[key])}${icon('X', 14)}</button>`,
     );
   return `<div class="criteria" role="group" aria-label="Filter results">
-    ${checkbox('micro', 'Microcaps', 'Companies with a reported market value above zero and below $300 million')}
+    ${checkbox('micro', 'Microcaps', 'Under $300 million or unknown market cap')}
     ${checkbox('filings', 'With SEC filing text', filingHelp)}
     ${tags.join('')}
     <div class="listTotal"><span id="resultCount" role="status"><b>${fmt(rows.length)}</b>${active ? ' of ' + fmt(source.length) : ''} ${noun}</span>
@@ -193,6 +195,7 @@ function syncURL(push = false) {
     if (trace.result) url.searchParams.set('result', trace.result);
   }
   if (state.view !== 'explore') url.searchParams.set('view', state.view);
+  if (state.view === 'saved' && state.charts) url.searchParams.set('display', 'charts');
   if (state.sector) url.searchParams.set('sector', state.sector);
   if (state.scope) url.searchParams.set('topic', state.scope);
   for (const key of ['micro', 'filings']) if (state[key]) url.searchParams.append('show', key);
@@ -207,6 +210,7 @@ function fromURL() {
   const p = new URLSearchParams(location.search);
   state.t = Object.hasOwn(companies, p.get('company')) ? p.get('company') : 'NVDA';
   state.view = ['directory', 'saved'].includes(p.get('view')) ? p.get('view') : 'explore';
+  state.charts = state.view === 'saved' && p.get('display') === 'charts';
   state.scope = Object.hasOwn(catalog.topics, p.get('topic')) ? p.get('topic') : '';
   const sector =
     p.get('sector') === 'Telecommunications' ? 'Communication Services' : p.get('sector');
@@ -325,6 +329,7 @@ function renderDetail({ company: c, evidence }) {
   const t = c.ticker;
   const facts = [
     ['Market cap', money(c.cap)],
+    ['Added from SEC', c.added],
     ['Sector', c.sector],
     ['Industry', c.industry],
     ['Based on', c.classificationSource],
@@ -340,7 +345,7 @@ function renderDetail({ company: c, evidence }) {
     '</a>';
   $('detail').innerHTML = `
     <div class="profile">${identity(t)}${savedButton(t)}</div>
-    <div class="meta">${esc([c.exchange, micro(c) ? 'Microcap' : '', c.country].filter(Boolean).join(' · '))}</div>
+    <div class="meta">${esc([c.exchange, !c.cap ? 'Market cap unknown' : micro(c) ? 'Microcap' : '', c.country].filter(Boolean).join(' · '))}</div>
     <button class="phoneFacts" data-action="facts">${esc([money(c.cap), c.industry].join(' · '))}${icon('ChevronRight', 14)}</button>
     <div class="actions">${btn('pick', icon('GitCompareArrows', 16) + 'Compare', 'primary')}
     <a class="outline" href="/network?company=${t}&amp;from=${t}">${icon('Network', 16)}View graph</a></div>
@@ -411,6 +416,29 @@ function resultRow(r, index, research) {
   }
   ${savedButton(t)}</div>`;
 }
+function priceCard(c) {
+  const symbol = market.symbol(c);
+  const options = {
+    symbols: [[symbol + '|1D']],
+    autosize: true,
+    colorTheme: 'light',
+    chartType: 'area',
+    hideSymbolLogo: true,
+    lineWidth: 2,
+    dateRanges: ['1d|1', '1m|30', '3m|60', '12m|1D', '60m|1W', 'all|1M'],
+    utm_source: location.hostname,
+    utm_medium: 'widget',
+    utm_campaign: 'symbol-overview',
+  };
+  const src =
+    'https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=en#' +
+    encodeURIComponent(JSON.stringify(options));
+  return `<article class="priceCard">
+    <div class="chartHeader"><button class="company" data-company="${c.ticker}" title="Research ${esc(c.name)}">${identity(c.ticker)}</button>${savedButton(c.ticker)}</div>
+    <iframe loading="lazy" referrerpolicy="origin" title="${c.ticker} stock price chart" src="${esc(src)}"></iframe>
+    <a class="source" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}" target="_blank" rel="noopener noreferrer">Open ${c.ticker} on TradingView ${icon('ArrowUpRight', 14)}</a>
+  </article>`;
+}
 function directory() {
   const research = state.view === 'explore',
     watch = state.view === 'saved';
@@ -420,9 +448,11 @@ function directory() {
     rows.sort(
       state.sort === 'cap' ? (a, b) => b.cap - a.cap : (a, b) => a.ticker.localeCompare(b.ticker),
     );
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const charts = watch && state.charts;
+  const limit = charts ? 6 : pageSize;
+  const pages = Math.max(1, Math.ceil(rows.length / limit));
   state.page = Math.min(state.page, pages - 1);
-  const offset = state.page * pageSize;
+  const offset = state.page * limit;
   document.querySelector('.filter').classList.toggle('on', Boolean(state.sector || state.scope));
   const c = companies[state.t];
   const heading = research
@@ -455,9 +485,26 @@ function directory() {
          state.sort,
        )}</select>`
  }</div>
- ${hint ? `<p class="hint">${hint}</p>` : ''}
+ ${
+   watch && sourceRows.length
+     ? `<div class="priceControls">
+   <div role="group" aria-label="Watchlist display">
+     <button data-action="showList" aria-pressed="${!charts}">${icon('List', 16)}List</button>
+     <button data-action="showCharts" aria-pressed="${charts}">${icon('ChartNoAxesColumn', 16)}Price charts</button>
+   </div><span>${charts ? 'Charts by TradingView · Prices may be delayed' : 'Charts load from TradingView when selected.'}</span>
+ </div>`
+     : ''
+ }
+ ${hint && !charts ? `<p class="hint">${hint}</p>` : ''}
+ ${watch && sourceRows.length < saved.length ? '<p class="hint">Some saved companies are unavailable in this copy of the directory. Your bookmarks are preserved.</p>' : ''}
  ${sourceRows.length ? listControls(sourceRows, rows) : ''}
- <div class="list">
+ ${
+   charts && rows.length
+     ? `<div class="priceGrid">${rows
+         .slice(offset, offset + limit)
+         .map(priceCard)
+         .join('')}</div>`
+     : `<div class="list">
  <div class="entry labels">${research ? '<span>#</span><span>Company</span><span class="why"><span>Score / 100</span><span>Why they match</span></span>' : '<span>Company</span><span>Sector & industry</span><span class="amount">Market cap</span><span class="count">Filing topics</span>'}</div>
  ${
    rows
@@ -466,8 +513,9 @@ function directory() {
      .join('') ||
    `<div class="empty">${icon(watch ? 'Bookmark' : 'SearchX', 30)}<h3>${!sourceRows.length ? (watch ? 'Your watchlist is empty' : 'No similar companies found for ' + state.t) : 'No companies match these filters'}</h3>${!sourceRows.length ? (watch ? '<p>Select the bookmark next to a company to save it here.</p>' : '<p>We couldn’t find another company with a matching industry category or enough shared filing topics and similar wording.</p>') + btn('browse', 'Browse companies', 'primary') : btn('resetFilters', 'Clear filters', 'outline')}</div>`
  }
- </div>
- ${pages > 1 ? `<div class="pages"><span>${fmt(offset + 1)}–${fmt(Math.min(offset + pageSize, rows.length))} of ${fmt(rows.length)}</span><button class="outline" data-page="${state.page - 1}" ${state.page ? '' : 'disabled'}>${icon('ChevronLeft', 16)}Previous</button><button class="outline" data-page="${state.page + 1}" ${state.page + 1 === pages ? 'disabled' : ''}>Next${icon('ChevronRight', 16)}</button></div>` : ''}`;
+ </div>`
+ }
+ ${pages > 1 ? `<div class="pages"><span>${fmt(offset + 1)}–${fmt(Math.min(offset + limit, rows.length))} of ${fmt(rows.length)}</span><button class="outline" data-page="${state.page - 1}" ${state.page ? '' : 'disabled'}>${icon('ChevronLeft', 16)}Previous</button><button class="outline" data-page="${state.page + 1}" ${state.page + 1 === pages ? 'disabled' : ''}>Next${icon('ChevronRight', 16)}</button></div>` : ''}`;
   syncURL();
 }
 const methodology = () => `
@@ -1024,7 +1072,7 @@ function sources() {
     `<h3>${fmt(catalog.companies.length)} companies · ${fmt(catalog.companies.filter(coverage).length)} with SEC filing text</h3>
  <p>StockAtlas groups share classes under one company using its SEC identifier. We combine a <a href="https://github.com/JANalytics/us-stock-universe" target="_blank" rel="noopener">company directory</a>, <a href="https://github.com/zyhe16/top-us-stock-tickers" target="_blank" rel="noopener">Nasdaq market data</a> and <a href="https://github.com/datasets/s-and-p-500-companies" target="_blank" rel="noopener">subindustry data</a>.</p>
  <p>Each StockAtlas industry belongs to one sector. We use the company’s primary business, so a utility supplier can appear in Industrials. We map directory subindustries or SEC industry codes to these groups, using Nasdaq as a fallback. Where a filing clarifies a broad code, the company profile links to it.</p>
- <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter includes companies valued above zero and below $300 million. It excludes companies with missing values.</p>
+ <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter groups unknown values with companies below $300 million. New SEC listings have no market cap until market data is available.</p>
  <h3>${fmt(catalog.evidence)} passages from ${fmt(catalog.filings)} SEC filings</h3>
  <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Form 10-K. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>
  <p>Reviewers checked ${catalog.reviewed} activities against the filings. StockAtlas found the remaining passages by matching words in sections of reports from a <a href="https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020" target="_blank" rel="noopener">filing archive</a>. A company may mention a competitor or a risk. Open the report to check the context. FY refers to the fiscal year covered by the report.</p>
@@ -1033,7 +1081,8 @@ function sources() {
    .map(([label, description]) => `<p><b>${label}</b> · ${description}</p>`)
    .join('')}
  <details><summary>How similarity scores work</summary>${methodology()}</details>
- <p>Watchlists and comparisons stay in this browser. Company marks belong to their owners. <a href="https://github.com/davidepalazzo/ticker-logos" target="_blank" rel="noopener">Logo collection</a>.</p>`,
+ <p>The directory includes ${fmt(catalog.addedCompanies)} companies automatically added from SEC exchange listings. Their market cap and filing excerpts can be unavailable.</p>
+ <p>Watchlists and comparisons stay in this browser. Opening Price charts loads the displayed symbols from TradingView. Prices may be delayed. Company marks belong to their owners. <a href="https://github.com/davidepalazzo/ticker-logos" target="_blank" rel="noopener">Logo collection</a>.</p>`,
   );
 }
 function relist() {
@@ -1043,7 +1092,14 @@ function relist() {
   $('workspace').scrollTop = 0;
   window.scrollTo(0, 0);
 }
+function watchlistMode(charts) {
+  state.charts = charts;
+  relist();
+  document.querySelector('.priceControls [aria-pressed="true"]')?.focus({ preventScroll: true });
+}
 const actions = {
+  showList: () => watchlistMode(false),
+  showCharts: () => watchlistMode(true),
   backToLinks: () => {
     $('modal').close();
     $('q').focus();
@@ -1182,7 +1238,12 @@ async function start() {
   companies = Object.fromEntries(catalog.companies.map((c) => [c.ticker, c]));
   function stored(k) {
     try {
-      return JSON.parse(localStorage.getItem(k) || '[]').filter((t) => Object.hasOwn(companies, t));
+      // Preserve saved SEC listings while a cold server is serving only its packaged directory.
+      return JSON.parse(localStorage.getItem(k) || '[]').filter((t) =>
+        k === 'atlas-watch'
+          ? typeof t === 'string' && /^[A-Z0-9.-]+$/.test(t)
+          : Object.hasOwn(companies, t),
+      );
     } catch {
       return [];
     }

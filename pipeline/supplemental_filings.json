@@ -1,0 +1,24 @@
+[
+  {
+    "cik": "1018840",
+    "url": "https://www.sec.gov/Archives/edgar/data/1018840/000101884026000012/anf-20260131.htm",
+    "date": "2026-03-26",
+    "mentions": [
+      {
+        "label": "Logistics",
+        "quote": "merchandise is shipped directly from vendors to the Company\u2019s distribution centers, where it is received and inspected before being shipped to the Company\u2019s stores or",
+        "hits": 3
+      },
+      {
+        "label": "Retail stores",
+        "quote": "seamless shopping experiences. As of January 31, 2026, all of the retail stores operated by the Company are located in leased facilities, primarily in shopping",
+        "hits": 2
+      },
+      {
+        "label": "E-commerce",
+        "quote": "global brand reach, the Company also partners with certain third-party e-commerce platforms.",
+        "hits": 1
+      }
+    ]
+  }
+]

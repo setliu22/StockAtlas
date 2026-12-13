@@ -8,11 +8,105 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import edgar
-from pipeline import durable, relationships, scheduled, store
+from pipeline import durable, listings, relationships, scheduled, store
 from test_relationships import filing
 
 
 class Discovery(unittest.TestCase):
+    def test_equity_screen_and_issuer_verification(self):
+        symbols = listings.equity_symbols(
+            "nasdaqlisted",
+            """Symbol|Security Name|Test Issue|ETF
+NEW|Newco Common Stock|N|N
+NEWB|Newco Class B|N|N
+ETFX|Index|N|Y
+DEBT|Notes due 2035|N|N
+FAKE|Test|Y|N
+WAR|Example Warrants|N|N
+USED|Former issuer|N|N""",
+        )
+        self.assertEqual(set(symbols), {"NEW", "NEWB", "USED"})
+        known = {"1": {"ticker": "OLD", "aliases": ["USED"]}}
+        directory = {
+            "fields": ["cik", "ticker", "name", "exchange"],
+            "data": [
+                [1, "OLD", "Old", "Nasdaq"],
+                [2, "USED", "Alias", "Nasdaq"],
+                [3, "NEW", "Newco", "Nasdaq"],
+                [3, "NEWB", "Newco", "Nasdaq"],
+                [4, "WAR", "Example", "Nasdaq"],
+                [5, "FAKE", "Test", "OTC"],
+                [6, "NEW", "Wrong exchange", "NYSE"],
+            ],
+        }
+        groups = listings.candidates(directory, known, symbols)
+        self.assertEqual(groups, {"3": {"NEW": "Nasdaq", "NEWB": "Nasdaq"}})
+        sub = dict(
+            name="Newco",
+            cik="0000000003",
+            tickers=["NEW", "NEWB"],
+            exchanges=["Nasdaq"] * 2,
+            entityType="other",
+            sic="4941",
+            sicDescription="Water Supply",
+            filings={"recent": {"form": ["20-F"]}},
+        )
+        row = listings.verify("3", groups["3"], sub)
+        self.assertEqual(row["ticker"], "NEW")
+        for change in (
+            {"sic": "6770"},
+            {"entityType": "investment"},
+            {"name": "New Acquisition II"},
+            {"tickers": ["OTHER"], "exchanges": ["NYSE"]},
+        ):
+            self.assertIsNone(listings.verify("3", groups["3"], dict(sub, **change)))
+        with self.assertRaises(ValueError):
+            listings.verify("3", groups["3"], dict(sub, cik="1"))
+        listings.merge(
+            known, [row, row, dict(row, cik="7"), dict(row, ticker="REUSED")]
+        )
+        self.assertEqual(set(known), {"1", "3"})
+        self.assertEqual(known["3"]["sector"], "Utilities")
+        self.assertIsNone(known["3"]["cap"])
+
+    def test_live_directory_updates_search_graph_and_peers(self):
+        from server import create_app
+
+        row = dict(
+            cik="9999999999",
+            ticker="TSTZZ",
+            name="Fresh Water Inc",
+            exchange="NYSE",
+            sicCode="4941",
+            sic="Water Supply",
+            seq=10,
+            added="2026-12-13",
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, ATLAS_READER_URL="test"),
+            patch("pipeline.durable.listings", return_value=[row]) as fetch,
+        ):
+            path = Path(tmp) / "atlas.db"
+            client = create_app(path).test_client()
+            data = client.get("/api/network").get_json()
+            self.assertEqual(data["addedCompanies"], 1)
+            self.assertIn("TSTZZ", [c["ticker"] for c in data["companies"]])
+            self.assertEqual(client.get("/api/network/9999999999").get_json(), [])
+            self.assertEqual(
+                client.get("/api/search?q=TSTZZ").get_json()[0]["ticker"], "TSTZZ"
+            )
+            self.assertIn(
+                "AWK", [r["ticker"] for r in client.get("/api/peers/TSTZZ").get_json()]
+            )
+            fetch.assert_called_once_with("test", 0)
+            fetch.side_effect = RuntimeError("offline")
+            self.assertEqual(
+                create_app(path).test_client().get("/api/company/TSTZZ").status_code,
+                200,
+            )
+            fetch.assert_called_with("test", 10)
+
     def test_rotation_overlap_and_quarter_boundary(self):
         companies = {str(i): {} for i in range(1, 99)}
         day = date(2026, 1, 1)
@@ -68,6 +162,22 @@ class DurableStorage(unittest.TestCase):
                 out.write(json.dumps(original) + "\n")
             self.assertEqual(durable.seed(url, snapshot), 1)
             self.assertEqual(durable.seed(url, snapshot), 0)
+            listing = dict(
+                cik="2",
+                ticker="NEW",
+                name="Newco",
+                exchange="NYSE",
+                sicCode="4941",
+                sic="Water Supply",
+            )
+            self.assertEqual(durable.add_listings(url, [listing]), 1)
+            self.assertEqual(
+                durable.add_listings(url, [listing, dict(listing, cik="3")]), 0
+            )
+            saved = durable.listings(url)
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["ticker"], "NEW")
+            self.assertEqual(durable.listings(url, saved[0]["seq"]), [])
             row = filing("1", "We depend on Delta.", 2026)
             self.assertEqual(durable.append(url, [row]), 1)
             self.assertEqual(durable.append(url, [row]), 0)

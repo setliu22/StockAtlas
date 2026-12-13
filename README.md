@@ -4,7 +4,7 @@
 
 **Business links** starts with 4,148 annual reports for 3,659 issuers and adds new SEC disclosures. Search a topic or ticker, follow up to three named relationships and check the SEC passage for each step. Filter by filing date to inspect earlier disclosures. A relationship path can suggest a research question. It does not establish a financial benefit.
 
-See [the search and deployment guide](WEB.md#trace-business-links) for the inverted index, ranking, benchmark and incremental SEC updater. GitHub Actions checks for new 10-Ks daily. Neon Postgres persists filing excerpts for Business links, and Render serves a local search index.
+See [the search and deployment guide](WEB.md#trace-business-links) for the inverted index, ranking, benchmark and incremental SEC updater. GitHub Actions [discovers newly listed issuers](WEB.md#automatic-company-discovery) and checks for new 10-Ks daily. Neon Postgres persists filing excerpts for Business links, and Render serves a local search index.
 
 ## Web application
 
@@ -12,7 +12,7 @@ Run `python3 -m pip install -r requirements.txt` and `python3 server.py`, then o
 
 **With SEC filing text** means StockAtlas has at least one passage from a company’s annual report. On Research, this filter keeps only comparisons with passages for the selected company and the other company. **Industry match only** means at least one company is missing filing text in StockAtlas. You can still look for its reports on SEC.gov.
 
-The [directory](http://127.0.0.1:8765/?view=directory), [full graph](http://127.0.0.1:8765/network), comparisons and watchlist cover 4,803 companies, including [1,823 microcaps](http://127.0.0.1:8765/network?cap=micro). The comparison index has 7,715 passages from 1,737 filings for 1,720 companies. See the [web app guide](WEB.md) for examples, sources and tests.
+The [directory](http://127.0.0.1:8765/?view=directory), [full graph](http://127.0.0.1:8765/network), comparisons and watchlist start with 4,803 companies. The hosted service adds new issuers from Neon. [Exclude microcaps](https://stockatlas.onrender.com/network?cap=exclude) shows only known market caps of $300 million or more. The microcap filter includes unknown sizes. Open [Watchlist](https://stockatlas.onrender.com/?view=saved) and choose **Price charts** for interactive TradingView charts of saved stocks. The comparison index has 7,718 passages from 1,738 filings for 1,721 companies. See the [web app guide](WEB.md) for examples, sources and tests.
 
 ## Portable application
 

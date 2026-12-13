@@ -30,14 +30,15 @@
   const money = (n) =>
     n
       ? '$' + n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })
-      : 'Unavailable';
+      : 'Unknown';
   const graph = $('graph'),
     panel = $('panel'),
     q = $('q'),
     mode = $('mode'),
     sector = $('sector');
   const params = new URLSearchParams(location.search);
-  $('micro').checked = params.get('cap') === 'micro';
+  const size = $('size');
+  size.value = ['micro', 'exclude'].includes(params.get('cap')) ? params.get('cap') : '';
   let requireExcerpts = params.get('show') === 'filings';
   mode.value = params.get('by') === 'topics' ? 'topics' : 'industry';
   let data,
@@ -53,12 +54,12 @@
     top,
     bottom,
     searchHits = [];
-  const micro = (c) => c.cap > 0 && c.cap < data.ceiling;
+  const sizeLabels = { micro: 'Under $300M or unknown', exclude: '$300M and above' };
   const point = (n, v = view) => [n.x * v.s + v.x, n.y * v.s + v.y];
   const dot = (color) => '<i class="dot" style="--c:' + color + '"></i>';
   const isSmall = () => innerWidth <= 740;
   const eligible = (c) =>
-    (!$('micro').checked || micro(c)) &&
+    market.matches(c, data.ceiling, size.value) &&
     (!sector.value || sector.value === c.sector) &&
     (!$('filings').checked || c.topics.length);
   const eventXY = (e) => {
@@ -68,7 +69,7 @@
   function url() {
     const u = new URL(location.href);
     u.search = '';
-    if ($('micro').checked) u.searchParams.set('cap', 'micro');
+    if (size.value) u.searchParams.set('cap', size.value);
     if (requireExcerpts) u.searchParams.set('show', 'filings');
     if (mode.value === 'topics') u.searchParams.set('by', 'topics');
     if (sector.value) u.searchParams.set('sector', sector.value);
@@ -129,7 +130,7 @@
       ) +
       ' links';
     $('hint').textContent =
-      ($('micro').checked ? 'Under $300M  ·  ' : '') +
+      (size.value ? sizeLabels[size.value] + '  ·  ' : '') +
       (filing
         ? 'Grouping by topic requires SEC filing text'
         : 'Color shows sector · Size shows market cap') +
@@ -457,6 +458,7 @@
     if (c) {
       const stats = [
         ['Market cap', money(c.cap)],
+        ['Added from SEC', c.added],
         ['Sector', c.sector],
         ['Industry', c.industry],
         ['Based on', c.classificationSource],
@@ -733,7 +735,7 @@
     document.body.classList.toggle('full', !!document.fullscreenElement);
   $('about').onclick = () => $('dialog').showModal();
   $('closeInfo').onclick = () => $('dialog').close();
-  $('micro').onchange = () => refresh();
+  size.onchange = () => refresh();
   $('filings').onchange = () => {
     requireExcerpts = $('filings').checked;
     refresh();
@@ -759,7 +761,7 @@
     ctx.font = '600 32px Inter,sans-serif';
     ctx.fillText(
       'StockAtlas   /   ' +
-        ($('micro').checked ? 'Microcaps under $300M' : 'Market network') +
+        (sizeLabels[size.value] || 'Market network') +
         '   /   ' +
         (mode.value === 'topics'
           ? 'Filing topics'
@@ -786,7 +788,7 @@
       a.href = URL.createObjectURL(blob);
       a.download =
         'StockAtlas-' +
-        ($('micro').checked ? 'micro' : 'all') +
+        (size.value || 'all') +
         (requireExcerpts && mode.value === 'industry' ? '-excerpts' : '') +
         '-' +
         mode.value +
@@ -812,7 +814,7 @@
     if (!response.ok) throw Error();
     data = await response.json();
     const all = data.companies;
-    const count = all.filter(micro).length;
+    const count = all.filter((c) => market.micro(c, data.ceiling)).length;
     for (const s of [...new Set(all.map((c) => c.sector))].sort()) sector.add(new Option(s, s));
     const requested = params.get('sector');
     sector.value = requested === 'Telecommunications' ? 'Communication Services' : requested || '';
@@ -823,13 +825,13 @@
       fmt(all.length) +
       ' companies, including ' +
       fmt(count) +
-      ' microcaps. ' +
+      ' in the microcap filter (' + fmt(all.filter((c) => !c.cap).length) + ' with unknown size). ' +
       fmt(all.filter((c) => c.topics.length).length) +
       ' have SEC filing text in StockAtlas. We group share classes under one company.';
     $('dates').textContent =
-      'The microcap filter includes companies valued above zero and below $300 million on ' +
+      'Microcaps include companies valued below $300 million on ' +
       data.asOf +
-      '. It excludes companies with unknown market values. Filing dates may differ from the market data date.';
+      ' and companies without a reported value. Exclude microcaps shows only known values of at least $300 million. Filing dates may differ.';
     refresh(t);
   }
   start().catch((err) => {

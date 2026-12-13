@@ -10,23 +10,31 @@ from datetime import date
 from functools import lru_cache
 
 import numpy as np
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, g, jsonify, request, send_from_directory
+from werkzeug.local import LocalProxy
 
-from pipeline import durable, network, relationships, semantic, store
+from pipeline import durable, listings, network, relationships, semantic, store
 from pipeline.peers import PeerIndex
 
 
 class Atlas:
-    def __init__(self, path):
+    def __init__(self, path, previous=None):
         self.path = path
         db = store.connect(path)
         try:
             rows = store.records()
+            additions = durable.cached_listings(db)
+            self.listing_seq = additions[-1]["seq"] if additions else 0
+            listings.merge(rows, additions)
             store.sync(db, rows)
             relationships.bootstrap(db)
             self.market = {
                 k: v for k, v in store.market_snapshot().items() if k != "companies"
             }
+            self.market["addedCompanies"] = sum(
+                bool(r.get("added")) for r in rows.values()
+            )
+            self.by_cik = {cik: r["ticker"] for cik, r in rows.items()}
             self.evidence = defaultdict(list)
             self.companies = {}
             for c in db.execute(
@@ -40,6 +48,7 @@ class Atlas:
                             "subindustry",
                             "sic",
                             "sicCode",
+                            "added",
                             "classificationSource",
                             "classificationUrl",
                             "country",
@@ -77,13 +86,18 @@ class Atlas:
             for term in {name, short, t, *c["aliases"].split()}:
                 self.identities[term].append(t)
         self.relationships = relationships.Graph(path, self.companies)
-        self.encoder = semantic.Encoder()
-        atexit.register(self.encoder.close)
-        vectors = semantic.load()
-        texts = [semantic.key(store.passage(e)) for e in self.edges.values()]
-        self.matrix = None
-        if texts and all(k in vectors for k in texts):
-            self.matrix = np.stack([vectors[k] for k in texts])
+        # Adding directory-only companies doesn't change the filing embedding rows.
+        if previous is not None:
+            self.encoder = previous.encoder
+            self.matrix = previous.matrix
+        else:
+            self.encoder = semantic.Encoder()
+            atexit.register(self.encoder.close)
+            vectors = semantic.load()
+            texts = [semantic.key(store.passage(e)) for e in self.edges.values()]
+            self.matrix = None
+            if texts and all(k in vectors for k in texts):
+                self.matrix = np.stack([vectors[k] for k in texts])
         self.ids = list(self.edges)
         self.live = bool(self.matrix is not None and semantic.available())
         self.peers = PeerIndex(self)
@@ -116,7 +130,9 @@ class Atlas:
                         ORDER BY bm25(search,12,7,3,6,1),ticker,rowid""",
                         (expr,),
                     ):
-                        matches.setdefault(row["ticker"], row["eid"])
+                        # A concurrent refresh can add search rows before this request ends.
+                        if row["ticker"] in self.companies:
+                            matches.setdefault(row["ticker"], row["eid"])
             finally:
                 db.close()
         return matches
@@ -235,16 +251,32 @@ class Atlas:
 
 def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
-    atlas = Atlas(path)
-    replica = durable.Replica(path, os.environ.get("ATLAS_READER_URL"))
+    current = Atlas(path)
+    reader = os.environ.get("ATLAS_READER_URL")
+    replica = durable.Replica(path, reader)
+
+    def update_directory(path, url):
+        nonlocal current
+        if durable.pull_listings(path, url) > current.listing_seq:
+            # Publish the index as one unit. In-flight requests retain their original view.
+            current = Atlas(path, current)
+
+    directory = durable.Replica(path, reader, update_directory)
+    atlas = LocalProxy(lambda: g.atlas)
     app = Flask(__name__, static_folder="web", static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = 4096
+
+    @app.before_request
+    def select_directory():
+        if request.path.startswith("/api/"):
+            directory.check()
+            g.atlas = current
 
     @app.after_request
     def headers(r):
         r.headers["X-Content-Type-Options"] = "nosniff"
         r.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src https://www.tradingview-widget.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
         )
         return r
 

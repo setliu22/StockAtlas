@@ -164,6 +164,13 @@ class WebAPI(unittest.TestCase):
             self.assertIn("industry", peers[peer]["fields"])
             self.assertFalse({"CDTG", "DXST"}.intersection(peers))
 
+    def test_anf_has_sec_filing_excerpts(self):
+        record = self.client.get("/api/company/ANF").get_json()
+        self.assertIn("Retail stores", record["company"]["topics"])
+        self.assertTrue(
+            all("/data/1018840/" in item["url"] for item in record["evidence"])
+        )
+
     def test_company_identity_and_phrases(self):
         for q, t in [("Apple", "AAPL"), ("GOOG", "GOOGL"), ("NVDA", "NVDA")]:
             results = self.client.get("/api/search", query_string={"q": q}).get_json()
@@ -315,7 +322,7 @@ class WebAPI(unittest.TestCase):
             {c["ticker"]: c["topics"] for c in catalog},
         )
         self.assertEqual(data["ceiling"], 300000000)
-        micro = [c for c in rows if 0 < (c["cap"] or 0) < data["ceiling"]]
+        micro = [c for c in rows if (c["cap"] or 0) < data["ceiling"]]
         self.assertGreater(len(micro), 1750)
         self.assertGreater(sum(bool(c["topics"]) for c in micro), 1200)
         for t in ["XEL", "AAME"]:

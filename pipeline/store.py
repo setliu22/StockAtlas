@@ -81,8 +81,9 @@ def records(snapshot=SNAPSHOT, curated=ROOT / "data.json"):
             subindustry=prior.get("industry", ""),
             aliases=sorted(set(c["aliases"] + prior.get("aliases", []))),
         )
-    for f in json.loads((ROOT / "pipeline/micro.json").read_text()):
-        by_cik[f["cik"]]["filings"].append(f)
+    for filename in ("micro.json", "supplemental_filings.json"):
+        for f in json.loads((ROOT / "pipeline" / filename).read_text()):
+            by_cik[f["cik"]]["filings"].append(f)
     for row in by_cik.values():
         for f in row["filings"]:
             f["mentions"] = [

@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 import edgar
-from pipeline import durable, store
+from pipeline import durable, listings, store
 from pipeline.refresh import fetch_reports
 
 
@@ -65,6 +65,7 @@ if __name__ == "__main__":
         os.environ["SEC_CONTACT"], delay=0.25, timeout=25, retries=2
     )
     url = os.environ["ATLAS_INGEST_URL"]
+    listings.merge(rows, durable.listings(url))
     tickers = os.environ.get("ATLAS_TICKERS", "").upper().replace(",", " ").split()
     if tickers:
         by_ticker = {c["ticker"]: cik for cik, c in rows.items()}

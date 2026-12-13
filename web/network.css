@@ -792,3 +792,41 @@ body.full header {
     right: 8px;
   }
 }
+
+#sizeFilter {
+  padding: 0;
+  min-width: 0;
+}
+#size {
+  width: 158px;
+  padding: 0 22px 0 9px;
+  font-size: inherit;
+  color: inherit;
+}
+#sizeFilter svg {
+  position: absolute;
+  right: 5px;
+  width: 14px;
+  pointer-events: none;
+}
+#sizeFilter:has(option[value='']:checked) {
+  background: none;
+  color: #c3d1e6;
+}
+@media (max-width: 950px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 550px) {
+  .bar {
+    grid-template-columns: 1fr;
+  }
+  .filters label {
+    flex: 1;
+  }
+  #size {
+    width: 100%;
+    max-width: none;
+  }
+}

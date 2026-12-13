@@ -59,3 +59,14 @@ test('The full graph uses one sector per industry and places distributors and fo
     assert.ok(node.group === byTicker.get(peer).group);
   }
 });
+
+test('Size filters partition issuers at $300M and include missing caps with microcaps', () => {
+  const market = require('../web/market.js');
+  for (const cap of [null, 0, ceiling - 1, ceiling, ceiling + 1]) {
+    assert.equal(market.matches({ cap }, ceiling, 'micro'), cap < ceiling);
+    assert.equal(market.matches({ cap }, ceiling, 'exclude'), cap >= ceiling);
+    assert.ok(market.matches({ cap }, ceiling, ''));
+  }
+  assert.equal(market.symbol({ ticker: 'BRK.B', exchange: 'NYSE' }), 'NYSE:BRK.B');
+  assert.equal(market.symbol({ ticker: 'NVDA', exchange: 'NASDAQ' }), 'NASDAQ:NVDA');
+});

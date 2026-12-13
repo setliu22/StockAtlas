@@ -20,7 +20,7 @@ def package(web=False):
     if web:
         target = 'StockAtlas-Web.zip'
         files.extend(['StockAtlas-Neural.html', 'WEB.md', 'server.py', 'requirements.txt',
-                      'requirements-refresh.txt', 'test_durable.py', '.github/workflows/refresh.yml',
+                      'requirements-refresh.txt', 'test_durable.py', '.github/workflows/refresh.yml', '.github/workflows/listings.yml',
                       'requirements-render.txt', 'render.yaml', 'benchmark/relationships.py', 'test_relationships.py',
                       'benchmark/web.py', 'tests/network.test.js', 'test_web.py', 'web-smoke.cjs', '.github/workflows/test.yml'])
         for folder in ('web','pipeline'):

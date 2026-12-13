@@ -40,6 +40,7 @@ def seed(url, snapshot=relationships.SNAPSHOT):
     """Owner-only initialization. Imported mirror data already exists on Render."""
     with connect(url) as pg:
         pg.execute(Path(__file__).with_name("filings.sql").read_text())
+        pg.execute(Path(__file__).with_name("listings.sql").read_text())
         pg.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
         pg.execute(
             "CREATE TEMP TABLE initial (accession text, cik text, filed date, payload jsonb) ON COMMIT DROP"
@@ -66,6 +67,73 @@ def append(url, rows):
         with pg.cursor() as cur:
             cur.executemany(INSERT, [values(row) for row in rows])
             return cur.rowcount
+
+
+def add_listings(url, rows):
+    if not rows:
+        return 0
+    with connect(url) as pg:
+        pg.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        with pg.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO stockatlas.issuers(cik,ticker,name,exchange,sic_code,sic)
+                VALUES (%(cik)s,%(ticker)s,%(name)s,%(exchange)s,%(sicCode)s,%(sic)s)
+                ON CONFLICT DO NOTHING
+                """,
+                rows,
+            )
+            return cur.rowcount
+
+
+def listings(url, since=0):
+    with connect(url) as pg:
+        data = pg.execute(
+            """
+            SELECT seq,cik,ticker,name,exchange,sic_code,sic,added_at::date
+            FROM stockatlas.issuers WHERE seq > %s ORDER BY seq
+            """,
+            (since,),
+        ).fetchall()
+    return [
+        dict(
+            seq=seq,
+            cik=cik,
+            ticker=ticker,
+            name=name,
+            exchange=exchange,
+            sicCode=code,
+            sic=sic,
+            added=added.isoformat(),
+        )
+        for seq, cik, ticker, name, exchange, code, sic, added in data
+    ]
+
+
+def cached_listings(db):
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS issuer_cache(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
+    )
+    return [
+        json.loads(r[0])
+        for r in db.execute("SELECT payload FROM issuer_cache ORDER BY seq")
+    ]
+
+
+def pull_listings(path, url):
+    with closing(store.connect(path)) as db:
+        cursor = db.execute("SELECT COALESCE(MAX(seq),0) FROM issuer_cache").fetchone()[
+            0
+        ]
+        rows = listings(url, cursor)
+        if rows:
+            with db:
+                db.executemany(
+                    "INSERT OR IGNORE INTO issuer_cache VALUES(?,?)",
+                    [(r["seq"], json.dumps(r)) for r in rows],
+                )
+            return rows[-1]["seq"]
+        return cursor
 
 
 def pull(path, url):
@@ -102,7 +170,8 @@ def pull(path, url):
 class Replica:
     """Refresh on demand at most hourly per worker. Keep serving the last good index on failure."""
 
-    def __init__(self, path, url):
+    def __init__(self, path, url, sync=None):
+        self.sync = sync or pull
         self.path = path
         self.url = url
         self.lock = threading.Lock()
@@ -117,11 +186,11 @@ class Replica:
         try:
             if self.next_check <= time.monotonic():
                 try:
-                    pull(self.path, self.url)
+                    self.sync(self.path, self.url)
                 except Exception as exc:
                     # Never log database connection details.
                     LOG.warning(
-                        "Filing sync unavailable (%s), serving cached reports",
+                        "Index sync unavailable (%s), serving cached data",
                         type(exc).__name__,
                     )
                     self.status = "cached"
