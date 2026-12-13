@@ -98,9 +98,6 @@ def select_latest_10k(submissions, requested_cik):
             raise EdgarError("SEC returned an invalid filing date for a 10-K.")
         if not isinstance(accession, str) or not ACCESSION_RE.match(accession):
             raise EdgarError("SEC returned an invalid accession number for a 10-K.")
-        if (not isinstance(primary_document, str) or
-                not DOCUMENT_RE.match(primary_document) or primary_document in (".", "..")):
-            raise EdgarError("SEC returned an unsafe primary document name for a 10-K.")
         candidates.append({
             "cik": response_cik,
             "name": company_name.strip(),
@@ -115,6 +112,12 @@ def select_latest_10k(submissions, requested_cik):
         raise EdgarError("No unamended 10-K was found in the SEC recent filings list.")
     candidates.sort(key=lambda row: (row["date"], row["accession"]), reverse=True)
     filing = candidates[0]
+    # Some historical rows have blank filenames. Validate the selected report
+    # before constructing its URL and never fall back to an older document.
+    document = filing["primaryDocument"]
+    if (not isinstance(document, str) or not DOCUMENT_RE.fullmatch(document)
+            or document in (".", "..")):
+        raise EdgarError("SEC returned an unsafe primary document name for a 10-K.")
     cik_for_path = str(int(filing["cik"]))
     accession_compact = filing["accession"].replace("-", "")
     encoded_document = quote(filing["primaryDocument"], safe="._-")

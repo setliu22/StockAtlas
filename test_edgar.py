@@ -69,6 +69,15 @@ class FilingSelectionTests(unittest.TestCase):
         )
         self.assertEqual(edgar.normalize_cik("320193"), CIK)
 
+    def test_legacy_blank_filename_does_not_block_latest_10k(self):
+        history = json.loads(json.dumps(SUBMISSIONS))
+        documents = history["filings"]["recent"]["primaryDocument"]
+        documents[-1] = ""
+        self.assertEqual(edgar.select_latest_10k(history, CIK)["primaryDocument"], documents[1])
+        documents[1] = ""
+        with self.assertRaisesRegex(edgar.EdgarError, "unsafe primary document"):
+            edgar.select_latest_10k(history, CIK)
+
     def test_rejects_invalid_or_mismatched_cik(self):
         with self.assertRaisesRegex(edgar.EdgarError, "explicit positive integer"):
             edgar.normalize_cik("AAPL")
