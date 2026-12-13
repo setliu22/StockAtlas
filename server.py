@@ -3,6 +3,7 @@
 import atexit
 import heapq
 import math
+import os
 import re
 from collections import defaultdict
 from datetime import date
@@ -11,7 +12,7 @@ from functools import lru_cache
 import numpy as np
 from flask import Flask, abort, jsonify, request, send_from_directory
 
-from pipeline import network, relationships, semantic, store
+from pipeline import durable, network, relationships, semantic, store
 from pipeline.peers import PeerIndex
 
 
@@ -226,6 +227,7 @@ class Atlas:
 def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     atlas = Atlas(path)
+    replica = durable.Replica(path, os.environ.get("ATLAS_READER_URL"))
     app = Flask(__name__, static_folder="web", static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = 4096
 
@@ -304,9 +306,11 @@ def create_app(path=store.DB):
             return jsonify(
                 error="Check the search, date, direction and range of 1–3 steps."
             ), 400
-        return jsonify(
-            atlas.relationships.search(q, int(hops), as_of, direction, int(minimum))
+        status = replica.check()
+        results = atlas.relationships.search(
+            q, int(hops), as_of, direction, int(minimum)
         )
+        return jsonify(**results, sync=status)
 
     @app.get("/api/discover")
     def discover():

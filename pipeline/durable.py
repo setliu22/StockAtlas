@@ -1,0 +1,133 @@
+"""Append-only disclosure history in Postgres, with a reconstructible SQLite search index."""
+
+import gzip
+import json
+import logging
+import os
+import threading
+import time
+from contextlib import closing
+from pathlib import Path
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from pipeline import relationships, store
+
+INSERT = """
+INSERT INTO stockatlas.filings (accession, cik, filed, payload)
+VALUES (%s, %s, %s, %s) ON CONFLICT (accession) DO NOTHING
+"""
+LOCK = 176482317
+LOG = logging.getLogger(__name__)
+
+
+def connect(url):
+    return psycopg.connect(url, connect_timeout=8, prepare_threshold=None)
+
+
+def values(row):
+    accession = row["url"].split("/")[-2]
+    return accession, row["cik"], row["date"], Jsonb(row)
+
+
+def seed(url, snapshot=relationships.SNAPSHOT):
+    """Owner-only initialization. Imported mirror data already exists on Render."""
+    with connect(url) as pg:
+        pg.execute(Path(__file__).with_name("filings.sql").read_text())
+        pg.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        pg.execute(
+            "CREATE TEMP TABLE initial (accession text, cik text, filed date, payload jsonb) ON COMMIT DROP"
+        )
+        with (
+            pg.cursor().copy("COPY initial FROM STDIN") as copy,
+            gzip.open(snapshot, "rt") as records,
+        ):
+            for line in records:
+                copy.write_row(values(json.loads(line)))
+        return pg.execute("""
+            INSERT INTO stockatlas.filings (accession, cik, filed, payload, origin)
+            SELECT accession, cik, filed, payload, 'mirror' FROM initial
+            ON CONFLICT (accession) DO NOTHING
+        """).rowcount
+
+
+def append(url, rows):
+    if not rows:
+        return 0
+    with connect(url) as pg:
+        # Serialize writers before assigning sequence IDs, so a reader cannot skip a late commit.
+        pg.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        with pg.cursor() as cur:
+            cur.executemany(INSERT, [values(row) for row in rows])
+            return cur.rowcount
+
+
+def pull(path, url):
+    """Fetch deltas only. Advance the cursor in the same transaction as each index batch."""
+    total = 0
+    with closing(store.connect(path)) as db, connect(url) as pg:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
+        )
+        while True:
+            cursor = db.execute(
+                "SELECT COALESCE(MAX(seq),0) FROM sync_cursor"
+            ).fetchone()[0]
+            batch = pg.execute(
+                """
+                SELECT seq,payload FROM stockatlas.filings
+                WHERE origin='sec' AND seq > %s ORDER BY seq LIMIT 250
+            """,
+                (cursor,),
+            ).fetchall()
+            if not batch:
+                return total
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                for _, row in batch:
+                    total += relationships.put(db, row)
+                db.execute(
+                    """INSERT INTO sync_cursor VALUES(1,?)
+                    ON CONFLICT(id) DO UPDATE SET seq=max(seq,excluded.seq)""",
+                    (batch[-1][0],),
+                )
+
+
+class Replica:
+    """Refresh on demand at most hourly per worker. Keep serving the last good index on failure."""
+
+    def __init__(self, path, url):
+        self.path = path
+        self.url = url
+        self.lock = threading.Lock()
+        self.next_check = 0
+        self.status = "pending" if url else "packaged"
+
+    def check(self):
+        if not self.url or self.next_check > time.monotonic():
+            return self.status
+        if not self.lock.acquire(blocking=False):
+            return self.status
+        try:
+            if self.next_check <= time.monotonic():
+                try:
+                    pull(self.path, self.url)
+                except Exception as exc:
+                    # Never log database connection details.
+                    LOG.warning(
+                        "Filing sync unavailable (%s), serving cached reports",
+                        type(exc).__name__,
+                    )
+                    self.status = "cached"
+                    self.next_check = time.monotonic() + 900
+                else:
+                    self.status = "synced"
+                    self.next_check = time.monotonic() + 3600
+            return self.status
+        finally:
+            self.lock.release()
+
+
+if __name__ == "__main__":
+    print(seed(os.environ["ATLAS_OWNER_URL"]), "packaged reports added")

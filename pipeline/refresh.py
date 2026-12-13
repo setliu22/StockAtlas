@@ -13,9 +13,8 @@ from pipeline import archive, relationships, store
 from pipeline.counterparties import Resolver
 
 
-def refresh(db, companies, ciks, client, workers=3):
+def fetch_reports(companies, ciks, known, client, workers=3):
     resolver = Resolver(companies)
-    known = {r[0] for r in db.execute("SELECT accession FROM report")}
 
     def fetch(cik):
         raw = client.get(edgar.SUBMISSIONS_URL.format(edgar.normalize_cik(cik)))
@@ -30,23 +29,29 @@ def refresh(db, companies, ciks, client, workers=3):
         row = archive.parse_document(doc, cik, meta["url"], meta["date"])
         return "new", resolver.report(row)
 
-    counts = Counter()
     with ThreadPoolExecutor(workers) as pool:
         jobs = {pool.submit(fetch, cik): cik for cik in dict.fromkeys(ciks)}
         for job in as_completed(jobs):
             try:
-                status, row = job.result()
-                if row:
-                    with db:
-                        db.execute("BEGIN IMMEDIATE")
-                        if not relationships.put(db, row):
-                            status = "unchanged"
-                counts[status] += 1
+                result = job.result()
             except Exception as exc:
                 print(
                     "Failed", jobs[job], type(exc).__name__, str(exc)[:180], flush=True
                 )
-                counts["failed"] += 1
+                result = "failed", None
+            yield result
+
+
+def refresh(db, companies, ciks, client, workers=3):
+    known = {r[0] for r in db.execute("SELECT accession FROM report")}
+    counts = Counter()
+    for status, row in fetch_reports(companies, ciks, known, client, workers):
+        if row:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if not relationships.put(db, row):
+                    status = "unchanged"
+        counts[status] += 1
     return counts
 
 

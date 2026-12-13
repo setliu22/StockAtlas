@@ -2,9 +2,9 @@
 
 [Open StockAtlas](https://stockatlas.onrender.com/) · [Try a two-step search](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO)
 
-**Business links** searches excerpts from 4,148 annual reports for 3,659 issuers. Search a topic or ticker, follow up to three named relationships and check the SEC passage for each step. Filter by filing date to inspect earlier disclosures. A relationship path can suggest a research question. It does not establish a financial benefit.
+**Business links** starts with 4,148 annual reports for 3,659 issuers and adds new SEC disclosures. Search a topic or ticker, follow up to three named relationships and check the SEC passage for each step. Filter by filing date to inspect earlier disclosures. A relationship path can suggest a research question. It does not establish a financial benefit.
 
-See [the search and deployment guide](WEB.md#trace-business-links) for the inverted index, ranking, benchmark and incremental SEC updater. The free deployment uses a packaged snapshot.
+See [the search and deployment guide](WEB.md#trace-business-links) for the inverted index, ranking, benchmark and incremental SEC updater. GitHub Actions checks for new 10-Ks daily. Neon Postgres persists filing excerpts for Business links, and Render serves a local search index.
 
 ## Web application
 

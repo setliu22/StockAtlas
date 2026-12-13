@@ -612,6 +612,9 @@ async function findRelationships(q, id) {
   }
   $('matches').innerHTML =
     `<small>${fmt(data.reports)} reports · ${fmt(data.relationships)} named links${data.latest ? ' · Latest filing ' + esc(data.latest) : ''}</small>` +
+    (data.sync === 'cached'
+      ? '<p>Refresh unavailable. Showing the last locally indexed filings.</p>'
+      : '') +
     (searchRows.length
       ? searchRows
           .map(
