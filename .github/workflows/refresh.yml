@@ -17,7 +17,7 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ inputs.tickers != '' && 25 || 15 }}
     steps:
       - uses: actions/checkout@v4
         with:

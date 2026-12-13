@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 
 import edgar
-from pipeline import archive, relationships, store
+from pipeline import annual, relationships, store
 from pipeline.counterparties import Resolver
 
 
@@ -30,8 +30,7 @@ def fetch_reports(companies, ciks, known, client, workers=3):
         meta = edgar.select_latest_10k(submissions, cik, ANNUAL_FORMS)
         if meta["accession"].replace("-", "") in known:
             return "unchanged", None
-        doc = client.get(meta["url"]).decode("utf-8", "replace")
-        row = archive.parse_document(doc, cik, meta["url"], meta["date"])
+        row = annual.read(client, cik, meta)
         return "new", resolver.report(row)
 
     with ThreadPoolExecutor(workers) as pool:
