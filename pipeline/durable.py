@@ -191,27 +191,34 @@ class Replica:
         self.next_check = 0
         self.status = "pending" if url else "packaged"
 
+    def due(self):
+        return self.url and self.next_check <= time.monotonic()
+
+    def start(self):
+        if self.due() and self.lock.acquire(blocking=False):
+            threading.Thread(target=self._refresh, daemon=True).start()
+
     def check(self):
-        if not self.url or self.next_check > time.monotonic():
-            return self.status
-        if not self.lock.acquire(blocking=False):
-            return self.status
+        if self.due() and self.lock.acquire(blocking=False):
+            self._refresh()
+        return self.status
+
+    def _refresh(self):
         try:
-            if self.next_check <= time.monotonic():
-                try:
-                    self.sync(self.path, self.url)
-                except Exception as exc:
-                    # Never log database connection details.
-                    LOG.warning(
-                        "Index sync unavailable (%s), serving cached data",
-                        type(exc).__name__,
-                    )
-                    self.status = "cached"
-                    self.next_check = time.monotonic() + 900
-                else:
-                    self.status = "synced"
-                    self.next_check = time.monotonic() + 3600
-            return self.status
+            if not self.due():
+                return
+            self.status = "pending"
+            self.sync(self.path, self.url)
+        except Exception as exc:
+            LOG.warning(
+                "Index sync unavailable (%s), serving cached data",
+                type(exc).__name__,
+            )
+            self.status = "cached"
+            self.next_check = time.monotonic() + 900
+        else:
+            self.status = "synced"
+            self.next_check = time.monotonic() + 3600
         finally:
             self.lock.release()
 

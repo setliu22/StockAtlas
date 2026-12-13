@@ -678,7 +678,9 @@ async function findRelationships(q, id) {
     `<small>${fmt(data.reports)} reports · ${fmt(data.relationships)} named links${data.latest ? ' · Latest filing ' + esc(data.latest) : ''}</small>` +
     (data.sync === 'cached'
       ? '<p>Refresh unavailable. Showing the last locally indexed filings.</p>'
-      : '') +
+      : data.sync === 'pending'
+        ? '<p>Checking for new filings. Showing the last available results.</p>'
+        : '') +
     (searchRows.length
       ? searchRows
           .map(
@@ -1084,7 +1086,7 @@ function sources() {
   modal(
     'Data sources',
     `<h3>${fmt(catalog.companies.length)} companies · ${fmt(catalog.companies.filter(coverage).length)} with SEC filing text</h3>
- <p>${{ pending: 'Checking for updates. Showing the packaged index until the check completes.', cached: 'The refresh is unavailable. Showing the last available index.', packaged: 'Showing the packaged index.' }[catalog.sync] || 'Live filing and listing sync is up to date.'}</p>
+ <p>${{ pending: 'Checking for updates. Showing the last available index.', cached: 'The refresh is unavailable. Showing the last available index.', packaged: 'Showing the packaged index.' }[catalog.sync] || 'Live filing and listing sync is up to date.'}</p>
  <p>StockAtlas groups share classes under one company using its SEC identifier. We combine a <a href="https://github.com/JANalytics/us-stock-universe" target="_blank" rel="noopener">company directory</a>, <a href="https://github.com/zyhe16/top-us-stock-tickers" target="_blank" rel="noopener">Nasdaq market data</a> and <a href="https://github.com/datasets/s-and-p-500-companies" target="_blank" rel="noopener">subindustry data</a>.</p>
  <p>Each StockAtlas industry belongs to one sector. We use the company’s primary business, so a utility supplier can appear in Industrials. We map directory subindustries or SEC industry codes to these groups, using Nasdaq as a fallback. Where a filing clarifies a broad code, the company profile links to it.</p>
  <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter groups unknown values with companies below $300 million. New SEC listings have no market cap until market data is available.</p>

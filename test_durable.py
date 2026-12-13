@@ -88,6 +88,8 @@ USED|Former issuer|N|N""",
                 cik=row["cik"],
                 url="https://www.sec.gov/Archives/edgar/data/9999999999/999999999926000001/test.htm",
                 date="2026-12-13",
+                passages=["We build water infrastructure."],
+                links=[],
                 mentions=[
                     dict(
                         label="Water infrastructure",
@@ -110,7 +112,9 @@ USED|Former issuer|N|N""",
             patch("pipeline.durable.pull", side_effect=pull_report),
         ):
             path = Path(tmp) / "atlas.db"
-            client = create_app(path).test_client()
+            app = create_app(path)
+            app.extensions["directory_sync"].check()
+            client = app.test_client()
             data = client.get("/api/network").get_json()
             self.assertEqual(data["addedCompanies"], len(listings.packaged()) + 1)
             self.assertIn("TSTZZ", [c["ticker"] for c in data["companies"]])
@@ -124,9 +128,10 @@ USED|Former issuer|N|N""",
             )
             fetch.assert_called_once_with("test", 0)
             fetch.side_effect = RuntimeError("offline")
+            restarted = create_app(path)
+            self.assertEqual(restarted.extensions["directory_sync"].check(), "cached")
             self.assertEqual(
-                create_app(path).test_client().get("/api/company/TSTZZ").status_code,
-                200,
+                restarted.test_client().get("/api/company/TSTZZ").status_code, 200
             )
             fetch.assert_called_with("test", 10)
 

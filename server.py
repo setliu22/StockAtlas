@@ -266,12 +266,15 @@ class Atlas:
 def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     current = Atlas(path)
+    if current.filing_seq:
+        durable.project_relationships(path)
     reader = os.environ.get("ATLAS_READER_URL")
 
     def update_directory(path, url):
         nonlocal current
         listing_seq = durable.pull_listings(path, url)
         durable.pull(path, url)
+        durable.project_relationships(path)
         with closing(store.connect(path)) as db:
             filing_seq = coverage.latest_seq(db)
         if listing_seq > current.listing_seq or filing_seq > current.filing_seq:
@@ -282,11 +285,12 @@ def create_app(path=store.DB):
     atlas = LocalProxy(lambda: g.atlas)
     app = Flask(__name__, static_folder="web", static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = 4096
+    app.extensions["directory_sync"] = directory
 
     @app.before_request
     def select_directory():
         if request.path.startswith("/api/"):
-            directory.check()
+            directory.start()
             g.atlas = current
 
     @app.after_request
@@ -365,7 +369,6 @@ def create_app(path=store.DB):
             return jsonify(
                 error="Check the search, date, direction and range of 1–3 steps."
             ), 400
-        durable.project_relationships(path)
         results = atlas.relationships.search(
             q, int(hops), as_of, direction, int(minimum)
         )

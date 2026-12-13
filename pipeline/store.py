@@ -110,10 +110,15 @@ def sync(db, rows):
             k: hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()
             for k, v in rows.items()
         }
-        for cik, c in current.items():
-            if digests.get(cik) != c["digest"]:
-                db.execute("DELETE FROM search WHERE ticker=?", (c["ticker"],))
-                db.execute("DELETE FROM company WHERE cik=?", (cik,))
+        removed = [c for cik, c in current.items() if digests.get(cik) != c["digest"]]
+        if removed:
+            db.execute(
+                "DELETE FROM search WHERE ticker IN (SELECT value FROM json_each(?))",
+                (json.dumps([c["ticker"] for c in removed]),),
+            )
+            db.executemany(
+                "DELETE FROM company WHERE cik=?", [(c["cik"],) for c in removed]
+            )
         for cik, c in rows.items():
             if cik in current and digests[cik] == current[cik]["digest"]:
                 continue
