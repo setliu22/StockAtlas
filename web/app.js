@@ -250,7 +250,7 @@ function source(f, quoted = false) {
     esc(f.url + fragment) +
     '" target="_blank" rel="noopener noreferrer">' +
     icon('FileText', 15) +
-    (f.period.startsWith('FY') ? 'Annual report · ' : '10-K filed ') +
+    (f.period.startsWith('FY') ? 'Annual report · ' : 'Annual report filed ') +
     esc(when) +
     icon('ArrowUpRight', 14) +
     '</a>'
@@ -689,7 +689,7 @@ function traceDialog(hit) {
     collaboration: 'describes collaboration with',
     dependency: 'describes reliance on',
   };
-  const quote = (e) => `<article class="citation"><div class="kind">${esc(e.ticker)} · 10-K</div>
+  const quote = (e) => `<article class="citation"><div class="kind">${esc(e.ticker)} · Annual report</div>
     <blockquote>…${esc(e.quote)}…</blockquote>${source(e, true)}</article>`;
   modal(
     'Business links · ' + hit.ticker,
@@ -1074,9 +1074,9 @@ function sources() {
  <p>Each StockAtlas industry belongs to one sector. We use the company’s primary business, so a utility supplier can appear in Industrials. We map directory subindustries or SEC industry codes to these groups, using Nasdaq as a fallback. Where a filing clarifies a broad code, the company profile links to it.</p>
  <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter groups unknown values with companies below $300 million. New SEC listings have no market cap until market data is available.</p>
  <h3>${fmt(catalog.evidence)} passages from ${fmt(catalog.filings)} SEC filings</h3>
- <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Form 10-K. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>
+ <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Forms 10-K, 20-F and 40-F. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>
  <p>Reviewers checked ${catalog.reviewed} activities against the filings. StockAtlas found the remaining passages by matching words in sections of reports from a <a href="https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020" target="_blank" rel="noopener">filing archive</a>. A company may mention a competitor or a risk. Open the report to check the context. FY refers to the fiscal year covered by the report.</p>
- <h3>Business links</h3><p>This search uses a separate, larger collection of 10-K excerpts. StockAtlas matches a named company to phrases about sales, sourcing, agreements, collaboration or dependence. The latest available report per filer supplies the links at the date you select. A missing link can reflect limited filing coverage. Only explicit supplier, customer and dependency matches enter directional searches.</p>
+ <h3>Business links</h3><p>This search uses a separate, larger collection of annual report excerpts. StockAtlas matches a named company to phrases about sales, sourcing, agreements, collaboration or dependence. The latest available report per filer supplies the links at the date you select. A missing link can reflect limited filing coverage. Only explicit supplier, customer and dependency matches enter directional searches.</p>
  <h3>Search methods</h3>${Object.values(searchModes)
    .map(([label, description]) => `<p><b>${label}</b> · ${description}</p>`)
    .join('')}

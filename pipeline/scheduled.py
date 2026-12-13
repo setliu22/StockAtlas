@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import edgar
 from pipeline import durable, listings, store
-from pipeline.refresh import fetch_reports
+from pipeline.refresh import ANNUAL_FORMS, fetch_reports
 
 
 def index_url(day):
@@ -31,7 +31,7 @@ def candidates(companies, client, today):
             continue
         for line in data.splitlines():
             fields = line.split("|")
-            if len(fields) == 5 and fields[2] == "10-K" and fields[0].isdigit():
+            if len(fields) == 5 and fields[2] in ANNUAL_FORMS and fields[0].isdigit():
                 cik = str(int(fields[0]))
                 if cik in companies:
                     found.add(cik)

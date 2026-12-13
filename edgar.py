@@ -74,7 +74,7 @@ def _filing_rows(recent):
     return zip(*(columns[field] for field in fields))
 
 
-def select_latest_10k(submissions, requested_cik):
+def select_latest_10k(submissions, requested_cik, forms=("10-K",)):
     """Return normalized metadata for the newest unamended 10-K in recent filings."""
     if not isinstance(submissions, dict):
         raise EdgarError("SEC submissions response must be a JSON object.")
@@ -92,7 +92,7 @@ def select_latest_10k(submissions, requested_cik):
     for form, filing_date, accession, primary_document in _filing_rows(
             submissions.get("filings", {}).get("recent") if isinstance(submissions.get("filings"), dict)
             else None):
-        if form != "10-K":
+        if form not in forms:
             continue
         if not _iso_date(filing_date):
             raise EdgarError("SEC returned an invalid filing date for a 10-K.")
@@ -103,7 +103,7 @@ def select_latest_10k(submissions, requested_cik):
             "name": company_name.strip(),
             "tickers": submissions.get("tickers", [])
             if isinstance(submissions.get("tickers", []), list) else [],
-            "form": "10-K",
+            "form": form,
             "date": filing_date,
             "accession": accession,
             "primaryDocument": primary_document,

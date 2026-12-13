@@ -113,7 +113,9 @@ class Resolver:
             prefix = re.split(r"[.;•]", text[max(0, start - 90) : start])[-1]
             suffix = re.split(r"[.;•]", text[end : end + 80])[0]
             if kind == "customer" and re.search(
-                r"\b(?:transaction|divestiture|disposal|acquisition)\b", suffix, re.IGNORECASE
+                r"\b(?:transaction|divestiture|disposal|acquisition)\b",
+                suffix,
+                re.IGNORECASE,
             ):
                 continue
             if NEGATIVE.search(prefix + " " + match.group() + " " + suffix):
@@ -127,10 +129,12 @@ class Resolver:
 
     def report(self, row):
         text = row["text"]
+        mentions = extract(text)
         return dict(
             cik=row["cik"],
             date=row["date"],
             url=row["url"],
-            passages=[m["quote"] for m in extract(text)],
+            passages=[m["quote"] for m in mentions],
+            mentions=mentions,
             links=list(self.links(row["cik"], text)),
         )

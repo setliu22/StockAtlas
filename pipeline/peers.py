@@ -47,6 +47,8 @@ class PeerIndex:
             )
             sums = np.zeros((len(self.positions), 1), dtype=np.float32)
             for edge, vec in zip(atlas.edges.values(), atlas.matrix):
+                if not vec.any():
+                    continue
                 t = edge["ticker"]
                 i = self.positions[t]
                 w = strength(edge)

@@ -86,6 +86,7 @@ USED|Former issuer|N|N""",
             tempfile.TemporaryDirectory() as tmp,
             patch.dict(os.environ, ATLAS_READER_URL="test"),
             patch("pipeline.durable.listings", return_value=[row]) as fetch,
+            patch("pipeline.durable.pull", return_value=0),
         ):
             path = Path(tmp) / "atlas.db"
             client = create_app(path).test_client()

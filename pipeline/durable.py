@@ -141,11 +141,16 @@ def pull(path, url):
     total = 0
     with closing(store.connect(path)) as db, connect(url) as pg:
         db.execute(
-            "CREATE TABLE IF NOT EXISTS sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS filing_sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
         )
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS live_filing(
+                seq INTEGER PRIMARY KEY, payload TEXT NOT NULL
+            )
+        """)
         while True:
             cursor = db.execute(
-                "SELECT COALESCE(MAX(seq),0) FROM sync_cursor"
+                "SELECT COALESCE(MAX(seq),0) FROM filing_sync_cursor"
             ).fetchone()[0]
             batch = pg.execute(
                 """
@@ -158,10 +163,15 @@ def pull(path, url):
                 return total
             with db:
                 db.execute("BEGIN IMMEDIATE")
-                for _, row in batch:
-                    total += relationships.put(db, row)
+                for seq, row in batch:
+                    relationships.put(db, row)
+                    total += 1
+                    db.execute(
+                        "INSERT OR IGNORE INTO live_filing VALUES(?,?)",
+                        (seq, json.dumps(row)),
+                    )
                 db.execute(
-                    """INSERT INTO sync_cursor VALUES(1,?)
+                    """INSERT INTO filing_sync_cursor VALUES(1,?)
                     ON CONFLICT(id) DO UPDATE SET seq=max(seq,excluded.seq)""",
                     (batch[-1][0],),
                 )

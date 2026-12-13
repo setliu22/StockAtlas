@@ -6,6 +6,7 @@ import math
 import os
 import re
 from collections import defaultdict
+from contextlib import closing
 from datetime import date
 from functools import lru_cache
 
@@ -13,7 +14,15 @@ import numpy as np
 from flask import Flask, abort, g, jsonify, request, send_from_directory
 from werkzeug.local import LocalProxy
 
-from pipeline import durable, listings, network, relationships, semantic, store
+from pipeline import (
+    coverage,
+    durable,
+    listings,
+    network,
+    relationships,
+    semantic,
+    store,
+)
 from pipeline.peers import PeerIndex
 
 
@@ -26,6 +35,7 @@ class Atlas:
             additions = durable.cached_listings(db)
             self.listing_seq = additions[-1]["seq"] if additions else 0
             listings.merge(rows, additions)
+            self.filing_seq = coverage.attach(rows, db)
             store.sync(db, rows)
             relationships.bootstrap(db)
             self.market = {
@@ -86,18 +96,19 @@ class Atlas:
             for term in {name, short, t, *c["aliases"].split()}:
                 self.identities[term].append(t)
         self.relationships = relationships.Graph(path, self.companies)
-        # Adding directory-only companies doesn't change the filing embedding rows.
-        if previous is not None:
-            self.encoder = previous.encoder
-            self.matrix = previous.matrix
-        else:
+        if previous is None:
             self.encoder = semantic.Encoder()
             atexit.register(self.encoder.close)
-            vectors = semantic.load()
-            texts = [semantic.key(store.passage(e)) for e in self.edges.values()]
-            self.matrix = None
-            if texts and all(k in vectors for k in texts):
-                self.matrix = np.stack([vectors[k] for k in texts])
+            self.vectors = semantic.load()
+        else:
+            self.encoder = previous.encoder
+            self.vectors = previous.vectors
+        texts = [semantic.key(store.passage(e)) for e in self.edges.values()]
+        self.matrix = None
+        if self.vectors:
+            # Fresh excerpts participate in lexical and topic search immediately.
+            blank = np.zeros_like(next(iter(self.vectors.values())))
+            self.matrix = np.stack([self.vectors.get(k, blank) for k in texts])
         self.ids = list(self.edges)
         self.live = bool(self.matrix is not None and semantic.available())
         self.peers = PeerIndex(self)
@@ -131,7 +142,9 @@ class Atlas:
                         (expr,),
                     ):
                         # A concurrent refresh can add search rows before this request ends.
-                        if row["ticker"] in self.companies:
+                        if row["ticker"] in self.companies and (
+                            row["eid"] is None or row["eid"] in self.edges
+                        ):
                             matches.setdefault(row["ticker"], row["eid"])
             finally:
                 db.close()
@@ -253,11 +266,14 @@ def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     current = Atlas(path)
     reader = os.environ.get("ATLAS_READER_URL")
-    replica = durable.Replica(path, reader)
 
     def update_directory(path, url):
         nonlocal current
-        if durable.pull_listings(path, url) > current.listing_seq:
+        listing_seq = durable.pull_listings(path, url)
+        durable.pull(path, url)
+        with closing(store.connect(path)) as db:
+            filing_seq = coverage.latest_seq(db)
+        if listing_seq > current.listing_seq or filing_seq > current.filing_seq:
             # Publish the index as one unit. In-flight requests retain their original view.
             current = Atlas(path, current)
 
@@ -347,7 +363,7 @@ def create_app(path=store.DB):
             return jsonify(
                 error="Check the search, date, direction and range of 1–3 steps."
             ), 400
-        status = replica.check()
+        status = directory.status
         results = atlas.relationships.search(
             q, int(hops), as_of, direction, int(minimum)
         )

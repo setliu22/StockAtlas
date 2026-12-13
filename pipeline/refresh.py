@@ -13,6 +13,9 @@ from pipeline import archive, relationships, store
 from pipeline.counterparties import Resolver
 
 
+ANNUAL_FORMS = ("10-K", "20-F", "40-F")
+
+
 def fetch_reports(companies, ciks, known, client, workers=3):
     resolver = Resolver(companies)
 
@@ -20,9 +23,11 @@ def fetch_reports(companies, ciks, known, client, workers=3):
         raw = client.get(edgar.SUBMISSIONS_URL.format(edgar.normalize_cik(cik)))
         submissions = json.loads(raw.decode("utf-8-sig"))
         recent = submissions.get("filings", {}).get("recent", {})
-        if isinstance(recent.get("form"), list) and "10-K" not in recent["form"]:
-            return "no_10k", None
-        meta = edgar.select_latest_10k(submissions, cik)
+        if isinstance(recent.get("form"), list) and not set(ANNUAL_FORMS).intersection(
+            recent["form"]
+        ):
+            return "no_annual_report", None
+        meta = edgar.select_latest_10k(submissions, cik, ANNUAL_FORMS)
         if meta["accession"].replace("-", "") in known:
             return "unchanged", None
         doc = client.get(meta["url"]).decode("utf-8", "replace")

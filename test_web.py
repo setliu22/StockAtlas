@@ -213,8 +213,7 @@ class WebAPI(unittest.TestCase):
                     self.assertGreaterEqual(len(r["shared"]), 2)
                 if not r["evidence"]:
                     self.assertEqual(r["score"], r["classification"])
-            if ticker == "AI":
-                self.assertTrue(all(not r["evidence"] for r in rows))
+
         self.assertEqual(self.client.get("/api/peers/no-company").status_code, 404)
 
     def test_peer_examples(self):

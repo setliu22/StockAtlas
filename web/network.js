@@ -565,7 +565,7 @@
               '#:~:text=' +
               encodeURIComponent(r.quote).replace(/-/g, '%2D') +
               '" target="_blank" rel="noopener">' +
-              (r.period.startsWith('FY') ? 'Annual report · ' : '10-K filed ') +
+              (r.period.startsWith('FY') ? 'Annual report · ' : 'Annual report filed ') +
               esc(r.period) +
               icon('ArrowUpRight', 14) +
               '</a></article>',
