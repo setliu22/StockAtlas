@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
 
+from pipeline.classification import classify
 from pipeline.extract import extract
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,14 +82,8 @@ def directory():
         aliases = sorted(
             ({x["Ticker"] for x in choices} | set(seed.get("aliases", []))) - {ticker}
         )
-        sector = q.get("sector") or "Uncategorized"
-        industry = q.get("industry") or "Uncategorized"
-        if industry == "Uncategorized":
-            industry = (
-                row.get("Industry (SIC Description)")
-                or seed.get("industry")
-                or "Unclassified"
-            )
+        code = row.get("SIC Code", "").removesuffix(".0")
+        sector, industry, source, url = classify(cik, seed, code, q)
         result.append(
             dict(
                 ticker=ticker,
@@ -97,10 +92,14 @@ def directory():
                 aliases=aliases,
                 sector=sector,
                 industry=industry,
+                classificationSource=source,
+                **({"classificationUrl": url} if url else {}),
+                sicCode=code,
                 cap=cap if cap > 0 else None,
                 exchange=row.get("Exchange", ""),
                 sic=row.get("Industry (SIC Description)", ""),
-                country=q.get("country", ""),
+                # The screener still lists the former UK parent of Ferguson.
+                country="United States" if cik == "2011641" else q.get("country", ""),
             )
         )
     if len({c["ticker"] for c in result}) != len(result):
@@ -176,6 +175,9 @@ if __name__ == "__main__":
         "microcaps",
         flush=True,
     )
+    unknown = [c["ticker"] for c in companies if c["industry"] == "Unclassified"]
+    if unknown:
+        print("No industry mapping for", ", ".join(unknown))
     publish(OUT / "market.json", dict(asOf=AS_OF, ceiling=CEILING, companies=companies))
     if args.filings:
         micro_reports(companies)

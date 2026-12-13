@@ -2,9 +2,52 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pipeline import store
+from pipeline import classification, store
 from pipeline.extract import extract
 from server import create_app
+
+
+class IndustryMapping(unittest.TestCase):
+    def test_specific_evidence_beats_screener_labels(self):
+        classify = classification.classify
+        bad = {"sector": "Miscellaneous", "industry": "Miscellaneous"}
+        seed = {"sector": "Industrials", "industry": "Trading Companies & Distributors"}
+        self.assertEqual(
+            classify("1", seed, "", bad)[:2], ("Industrials", "Wholesale Distributors")
+        )
+        self.assertEqual(
+            classify("2", {}, "5070", bad)[:2],
+            ("Industrials", "Wholesale Distributors"),
+        )
+        self.assertEqual(
+            classify("3", {}, "", bad)[:2], ("Uncategorized", "Unclassified")
+        )
+        # Same SEC code, different primary businesses. Reviews follow issuer IDs.
+        for cik, expected in (("106532", "Footwear"), ("4", "Apparel & Accessories")):
+            self.assertEqual(classify(cik, {}, "5130", bad)[1], expected)
+        with self.assertRaises(ValueError):
+            classify("5", dict(seed, sector="Utilities"), "", bad)
+
+    def test_snapshot_matches_the_taxonomy(self):
+        companies = store.market_snapshot()["companies"]
+        for c in companies:
+            with self.subTest(ticker=c["ticker"]):
+                self.assertEqual(
+                    c["sector"],
+                    classification.SECTORS.get(c["industry"], "Uncategorized"),
+                )
+                if c["sicCode"] not in ("", "0"):
+                    self.assertIn(c["sicCode"], classification.BY_SIC)
+                if c["industry"] != "Unclassified":
+                    self.assertIn(c["industry"], classification.SECTORS)
+                if c["cik"] in classification.REVIEWED:
+                    self.assertEqual(
+                        (c["industry"], c["classificationUrl"]),
+                        classification.REVIEWED[c["cik"]],
+                    )
+        for r in store.records().values():
+            if r["subindustry"]:
+                self.assertIn(r["subindustry"], classification.BY_SUBINDUSTRY)
 
 
 class GraphSync(unittest.TestCase):
@@ -93,6 +136,33 @@ class WebAPI(unittest.TestCase):
         self.assertEqual(
             len({c["cik"] for c in catalog["companies"]}), len(catalog["companies"])
         )
+
+    def test_sector_consistency_and_actual_peers(self):
+        graph = {
+            c["ticker"]: c
+            for c in self.client.get("/api/network").get_json()["companies"]
+        }
+        for ticker, sector, industry in (
+            ("FERG", "Industrials", "Wholesale Distributors"),
+            ("WEYS", "Consumer Discretionary", "Footwear"),
+            ("CIEN", "Technology", "Communications Equipment"),
+            ("WM", "Industrials", "Environmental Services"),
+            ("KMI", "Energy", "Oil & Gas Storage & Transportation"),
+            ("MGEE", "Utilities", "Multi-Utilities"),
+            ("AWK", "Utilities", "Water Utilities"),
+            ("MDU", "Utilities", "Gas Utilities"),
+        ):
+            detail = self.client.get("/api/company/" + ticker).get_json()["company"]
+            for c in (detail, graph[ticker]):
+                self.assertEqual((c["sector"], c["industry"]), (sector, industry))
+                self.assertTrue(c["classificationSource"])
+        for ticker, peer in (("WEYS", "CROX"), ("FERG", "WSO")):
+            peers = {
+                r["ticker"]: r
+                for r in self.client.get("/api/peers/" + ticker).get_json()
+            }
+            self.assertIn("industry", peers[peer]["fields"])
+            self.assertFalse({"CDTG", "DXST"}.intersection(peers))
 
     def test_company_identity_and_phrases(self):
         for q, t in [("Apple", "AAPL"), ("GOOG", "GOOGL"), ("NVDA", "NVDA")]:

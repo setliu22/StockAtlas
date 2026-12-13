@@ -208,7 +208,9 @@ function fromURL() {
   state.t = Object.hasOwn(companies, p.get('company')) ? p.get('company') : 'NVDA';
   state.view = ['directory', 'saved'].includes(p.get('view')) ? p.get('view') : 'explore';
   state.scope = Object.hasOwn(catalog.topics, p.get('topic')) ? p.get('topic') : '';
-  state.sector = catalog.companies.some((c) => c.sector === p.get('sector')) ? p.get('sector') : '';
+  const sector =
+    p.get('sector') === 'Telecommunications' ? 'Communication Services' : p.get('sector');
+  state.sector = catalog.companies.some((c) => c.sector === sector) ? sector : '';
   const show = p.getAll('show');
   state.micro = show.includes('micro');
   state.filings = show.includes('filings');
@@ -325,6 +327,7 @@ function renderDetail({ company: c, evidence }) {
     ['Market cap', money(c.cap)],
     ['Sector', c.sector],
     ['Industry', c.industry],
+    ['Based on', c.classificationSource],
     ['Subindustry', c.subindustry !== c.industry ? c.subindustry : ''],
     [c.location ? 'Headquarters' : 'Country', c.location || c.country],
     ['Other tickers', c.aliases],
@@ -346,6 +349,7 @@ function renderDetail({ company: c, evidence }) {
       .filter((x) => x[1])
       .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
       .join('')}</dl>
+    ${c.classificationUrl ? `<a class="source" href="${esc(c.classificationUrl)}" target="_blank" rel="noopener">Classification filing ${icon('ArrowUpRight', 14)}</a>` : ''}
     <small>Market cap as of ${esc(catalog.asOf)}</small></div>
     <div class="sectionTitle"><h3>SEC filing passages <span>${evidence.length}</span></h3>${links}</div>
     ${
@@ -470,7 +474,7 @@ const methodology = () => `
   ${catalog.vectors ? '' : '<p>The filing text comparison is unavailable. Scores currently include only industry and topic points.</p>'}
   <p>StockAtlas adds points for shared industries, topics and wording. A higher score means the available data shows more similarities, up to 100 points. Scores don’t predict stock returns.</p>
   <h3>Industry · up to 50 points</h3>
-  <p>We compare industry categories from Nasdaq and the SEC. Matching one earns 24 points and matching both earns 36. When companies share a more specific subindustry, the score starts at 42 and adds 4 for each matching industry. Only some companies have subindustry data.</p>
+  <p>We compare the StockAtlas industry and the SEC industry. Both can come from the same SEC code. Matching one earns 24 points and matching both earns 36. When companies share a more specific subindustry, the score starts at 42 and adds 4 for each matching industry. Only some companies have subindustry data.</p>
   <h3>Shared filing topics · up to 25 points</h3>
   <p>We look at how closely the topics in the two companies’ annual reports overlap. Reviewed activities and repeated mentions carry more weight. Topics common to many companies carry less. A single shared topic gets half its usual points.</p>
   <h3>Similar wording · up to 25 points</h3>
@@ -933,6 +937,7 @@ async function compare(message = '') {
   const facts = [
     ['Company', 'name'],
     ['Market cap', 'cap'],
+    ['Sector', 'sector'],
     ['Industry', 'industry'],
     ['SEC industry', 'sic'],
     ['Country', 'country'],
@@ -1018,6 +1023,7 @@ function sources() {
     'Data sources',
     `<h3>${fmt(catalog.companies.length)} companies · ${fmt(catalog.companies.filter(coverage).length)} with SEC filing text</h3>
  <p>StockAtlas groups share classes under one company using its SEC identifier. We combine a <a href="https://github.com/JANalytics/us-stock-universe" target="_blank" rel="noopener">company directory</a>, <a href="https://github.com/zyhe16/top-us-stock-tickers" target="_blank" rel="noopener">Nasdaq market data</a> and <a href="https://github.com/datasets/s-and-p-500-companies" target="_blank" rel="noopener">subindustry data</a>.</p>
+ <p>Each StockAtlas industry belongs to one sector. We use the company’s primary business, so a utility supplier can appear in Industrials. We map directory subindustries or SEC industry codes to these groups, using Nasdaq as a fallback. Where a filing clarifies a broad code, the company profile links to it.</p>
  <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter includes companies valued above zero and below $300 million. It excludes companies with missing values.</p>
  <h3>${fmt(catalog.evidence)} passages from ${fmt(catalog.filings)} SEC filings</h3>
  <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Form 10-K. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>

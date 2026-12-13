@@ -11,6 +11,7 @@ from time import perf_counter
 
 import numpy as np
 
+from pipeline.classification import BY_SIC
 from pipeline.peers import PeerIndex
 from pipeline.store import ROOT
 from server import Atlas
@@ -46,9 +47,12 @@ def validate_peers(atlas):
         if c["topics"] and c["subindustry"]
     }
     sizes = Counter(labels.values())
-    # Keep all excerpts for corpus statistics, but never score a specialty match.
+    # Rebuild industries from SIC alone so specialty-derived groups cannot leak labels.
     blind = copy(atlas)
-    blind.companies = {t: dict(c, subindustry="") for t, c in atlas.companies.items()}
+    blind.companies = {
+        t: dict(c, subindustry="", industry=BY_SIC.get(c["sicCode"], ""))
+        for t, c in atlas.companies.items()
+    }
     index = PeerIndex(blind)
     results = {k: [] for k in ("classification", "language", "combined")}
     for t, label in labels.items():

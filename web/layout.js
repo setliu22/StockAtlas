@@ -12,8 +12,7 @@ const marketLayout = (() => {
     'Consumer Staples': ['#a7df69', 0.63, 0.53],
     Utilities: ['#53dfa0', 0.1, 0.73],
     'Basic Materials': ['#fa7278', 0.29, 0.13],
-    Telecommunications: ['#57d4ff', 0.62, 0.12],
-    Miscellaneous: ['#e4b888', 0.91, 0.86],
+    'Communication Services': ['#57d4ff', 0.62, 0.12],
     Uncategorized: ['#a2b3ce', 0.07, 0.13],
   };
   const colors = Object.values(palette).map((p) => p[0]);

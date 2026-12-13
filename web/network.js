@@ -459,6 +459,7 @@
         ['Market cap', money(c.cap)],
         ['Sector', c.sector],
         ['Industry', c.industry],
+        ['Based on', c.classificationSource],
         ['Exchange', c.exchange],
         ['Country', c.country],
         ['Other tickers', c.aliases.join(', ')],
@@ -473,6 +474,13 @@
           .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
           .join('') +
         '</dl>' +
+        (c.classificationUrl
+          ? '<a target="_blank" rel="noopener" href="' +
+            esc(c.classificationUrl) +
+            '">Classification filing ' +
+            icon('ArrowUpRight', 14) +
+            '</a>'
+          : '') +
         '<a href="https://www.sec.gov/edgar/browse/?CIK=' +
         c.cik +
         '" target="_blank" rel="noopener">SEC filings ' +
@@ -806,7 +814,8 @@
     const all = data.companies;
     const count = all.filter(micro).length;
     for (const s of [...new Set(all.map((c) => c.sector))].sort()) sector.add(new Option(s, s));
-    sector.value = params.get('sector') || '';
+    const requested = params.get('sector');
+    sector.value = requested === 'Telecommunications' ? 'Communication Services' : requested || '';
     const t = params.get('company');
     const from = all.find((c) => c.ticker === (params.get('from') || t) && c.explorer);
     if (from) $('return').href = '/?company=' + encodeURIComponent(from.ticker);

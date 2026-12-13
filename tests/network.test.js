@@ -44,3 +44,18 @@ test('Fit includes company centers even for uneven sectors on tall and ultrawide
       );
     }
 });
+
+test('The full graph uses one sector per industry and places distributors and footwear with peers', () => {
+  const { nodes, groups } = make(companies, 'industry', 1.9);
+  assert.equal(new Set(groups.map((group) => group.name)).size, groups.length);
+  const byTicker = new Map(nodes.map((n) => [n.name, n]));
+  for (const [ticker, peer, sector] of [
+    ['WEYS', 'CROX', 'Consumer Discretionary'],
+    ['WEYS', 'NKE', 'Consumer Discretionary'],
+    ['FERG', 'WSO', 'Industrials'],
+  ]) {
+    const node = byTicker.get(ticker);
+    assert.equal(node.root.name, sector);
+    assert.ok(node.group === byTicker.get(peer).group);
+  }
+});

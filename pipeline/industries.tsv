@@ -1,0 +1,89 @@
+sector	industry	sic	subindustries
+Basic Materials	Agricultural Chemicals	2870	Fertilizers & Agricultural Chemicals
+Basic Materials	Chemicals	2800 2810 2820 2821 2851 2860 2890 2891 5160	Commodity Chemicals|Industrial Gases|Specialty Chemicals
+Basic Materials	Construction Materials	1400 3211 3231 3241 3260 3272 3281 3290	Construction Materials
+Basic Materials	Containers & Packaging	2650 2670 2673 3221 3411 3412	Metal, Glass & Plastic Containers|Paper & Plastic Packaging Products & Materials
+Basic Materials	Forest & Paper Products	2400 2421 2611 2621 2631
+Basic Materials	Metals & Mining	1000 1090 3330 3334 3341 3350 3360 3390 6795	Copper
+Basic Materials	Precious Metals	1040	Gold
+Basic Materials	Steel	3310 3312 3317	Steel
+Communication Services	Advertising	7310 7311 7331	Advertising
+Communication Services	Entertainment	7812 7819 7830 7841 7900	Interactive Home Entertainment|Movies & Entertainment
+Communication Services	Interactive Media		Interactive Media & Services
+Communication Services	Media & Publishing	2711 2731 2741 4832 4833	Publishing|Broadcasting
+Communication Services	Telecommunications	4812 4813 4822 4841 4899	Cable & Satellite|Integrated Telecommunication Services|Wireless Telecommunication Services
+Consumer Discretionary	Apparel & Accessories	2200 2211 2221 2300 2320 2330 3100 3873 3910 5094 5130	Apparel, Accessories & Luxury Goods
+Consumer Discretionary	Apparel & Footwear Retail	5600 5621 5651 5661	Apparel Retail
+Consumer Discretionary	Auto Parts	3011 3714 5010 5013	Automotive Parts & Equipment
+Consumer Discretionary	Automobiles	3711 3716 3751 3790	Automobile Manufacturers
+Consumer Discretionary	Automotive Retail & Services	5500 5531 7500 7510	Automotive Retail
+Consumer Discretionary	Broadline Retail	5311 5331 5960 5961	Broadline Retail
+Consumer Discretionary	Consumer Services	7200 8200 8351	Specialized Consumer Services
+Consumer Discretionary	Footwear	3021 3140	Footwear
+Consumer Discretionary	Home Improvement & Furnishing Retail	5200 5211 5700 5712	Home Improvement Retail|Homefurnishing Retail
+Consumer Discretionary	Homebuilding	1520 1531 2451	Homebuilding
+Consumer Discretionary	Hotels, Travel & Leisure	7000 7011 7948 7990 7997	Casinos & Gaming|Hotels, Resorts & Cruise Lines
+Consumer Discretionary	Household Durables	2273 2510 2511 3630 3634 3651 3861	Consumer Electronics|Household Appliances
+Consumer Discretionary	Leisure Products	3942 3944 3949	Leisure Products
+Consumer Discretionary	Restaurants	5810 5812	Restaurants
+Consumer Discretionary	Specialty Retail	5090 5190 5731 5734 5900 5940 5944 5945 5990	Computer & Electronics Retail|Other Specialty Retail|Distributors
+Consumer Staples	Agriculture	100 200 700 900 5150	Agricultural Products & Services
+Consumer Staples	Beverages	2080 2082 2086 5180	Distillers & Vintners|Soft Drinks & Non-alcoholic Beverages
+Consumer Staples	Food Distributors	5140 5141	Food Distributors
+Consumer Staples	Food Products	2000 2011 2013 2015 2020 2024 2030 2033 2040 2052 2060 2070 2090	Packaged Foods & Meats
+Consumer Staples	Grocery & Staples Retail	5400 5411 5412	Consumer Staples Merchandise Retail|Food Retail
+Consumer Staples	Household & Personal Products	2840 2842 2844	Household Products|Personal Care Products
+Consumer Staples	Tobacco	2100 2111	Tobacco
+Energy	Coal	1220 1221
+Energy	Integrated Oil & Refining	2911 2990 5172	Integrated Oil & Gas|Oil & Gas Refining & Marketing
+Energy	Liquefied Natural Gas
+Energy	Nuclear Energy Development
+Energy	Oil & Gas Equipment & Services	1381 1382 1389 3533	Oil & Gas Equipment & Services
+Energy	Oil & Gas Production	1311 6792	Oil & Gas Exploration & Production
+Energy	Oil & Gas Storage & Transportation	4610 4922	Oil & Gas Storage & Transportation
+Energy	Renewable Fuels
+Finance	Asset Management & Investments	6282 6799	Asset Management & Custody Banks|Multi-Sector Holdings
+Finance	Banks	6021 6022 6029 6035 6036	Diversified Banks|Regional Banks
+Finance	Capital Markets	6200 6211 6221 7320	Financial Exchanges & Data|Investment Banking & Brokerage
+Finance	Insurance Brokers	6411	Insurance Brokers
+Finance	Lending & Financial Services	6111 6141 6153 6159 6162 6163 6199	Commercial & Residential Mortgage Finance|Consumer Finance
+Finance	Life & Health Insurance	6311 6321	Life & Health Insurance
+Finance	Payment Services	6099	Transaction & Payment Processing Services
+Finance	Property & Specialty Insurance	6331 6351 6361 6399	Multi-line Insurance|Property & Casualty Insurance|Reinsurance
+Health Care	Biotechnology	2836	Biotechnology
+Health Care	Health Care Distribution	5047 5122 5912	Health Care Distributors
+Health Care	Health Care Providers & Services	8000 8011 8050 8051 8060 8062 8071 8082 8090 8093	Health Care Facilities|Health Care Services|Health Care Technology
+Health Care	Life Sciences Tools & Services	2835 3821 3826 8731	Life Sciences Tools & Services
+Health Care	Managed Health Care	6324	Managed Health Care
+Health Care	Medical Equipment & Supplies	3841 3842 3843 3844 3845 3851	Health Care Equipment|Health Care Supplies
+Health Care	Pharmaceuticals	2833 2834	Pharmaceuticals
+Industrials	Aerospace & Defense	3480 3720 3721 3724 3728 3760 3812	Aerospace & Defense
+Industrials	Airlines	4512 4522	Passenger Airlines
+Industrials	Building Products & HVAC	2430 3430 3433 3442 3585	Building Products|Thermal management and cooling
+Industrials	Business Support Services	2520 2522 2531 2540 2750 2761 2780 7330 7340 7350 7359 7380 7381 7389 7600 8744	Data Processing & Outsourced Services|Diversified Support Services
+Industrials	Electrical Equipment	3357 3600 3613 3620 3621 3640 3690	Electrical Components & Equipment|Heavy Electrical Equipment
+Industrials	Engineering & Construction	1540 1600 1623 1700 1731 8711	Construction & Engineering
+Industrials	Environmental Services	4950 4953 4955	Environmental & Facilities Services
+Industrials	Freight & Logistics	4210 4213 4220 4513 4581 4700 4731	Air Freight & Logistics|Cargo Ground Transportation
+Industrials	Ground Transportation	4011 4100	Passenger Ground Transportation|Rail Transportation
+Industrials	Heavy Equipment & Vehicles	3523 3524 3530 3531 3537 3713 3715 3730 3743	Agricultural & Farm Machinery|Construction Machinery & Heavy Transportation Equipment
+Industrials	Machinery & Industrial Equipment	3050 3060 3080 3086 3089 3420 3440 3443 3452 3460 3470 3490 3510 3540 3541 3550 3555 3560 3561 3562 3564 3569 3580 3590 3823 3824 3825 3829 3990	Industrial Machinery & Supplies & Components|Industrial Conglomerates
+Industrials	Marine Transportation	4400 4412
+Industrials	Professional Services	8111 8700 8734 8741 8742	Research & Consulting Services
+Industrials	Staffing & Human Resources	7361 7363	Human Resource & Employment Services
+Industrials	Wholesale Distributors	5000 5030 5031 5040 5050 5051 5063 5064 5070 5072 5080 5084 5099	Trading Companies & Distributors
+Real Estate	Real Estate Investment Trusts	6798	Data Center REITs|Health Care REITs|Hotel & Resort REITs|Industrial REITs|Multi-Family Residential REITs|Office REITs|Other Specialized REITs|Retail REITs|Self-Storage REITs|Single-Family Residential REITs|Telecom Tower REITs|Timber REITs
+Real Estate	Real Estate Services & Development	6500 6510 6512 6513 6519 6531 6552	Real Estate Services
+Technology	Communications Equipment	3576 3661 3663 3669	Communications Equipment
+Technology	Computer Hardware	3570 3571 3572 3577 3578 3579	Technology Hardware, Storage & Peripherals
+Technology	Electronic Components & Instruments	3670 3672 3677 3678 3679	Electronic Components|Electronic Equipment & Instruments|Electronic Manufacturing Services
+Technology	IT Services & Infrastructure	7370 7373 7374 7377	IT Consulting & Other Services|Internet Services & Infrastructure
+Technology	Semiconductor Equipment	3559 3827	Semiconductor Materials & Equipment
+Technology	Semiconductors	3674	Semiconductors
+Technology	Software	7371 7372	Application Software|Systems Software
+Technology	Technology Distribution	5045 5065	Technology Distributors
+Technology	Technology Licensing	6794
+Utilities	Electric Utilities & Power Producers	4911	Electric Utilities|Independent Power Producers & Energy Traders
+Utilities	Gas Utilities	4923 4924	Gas Utilities
+Utilities	Multi-Utilities	4900 4931 4932	Multi-Utilities
+Utilities	Water Utilities	4941	Water Utilities

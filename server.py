@@ -36,7 +36,16 @@ class Atlas:
                     c,
                     **{
                         k: rows[c["cik"]].get(k, None if k == "cap" else "")
-                        for k in ("subindustry", "sic", "country", "cap", "exchange")
+                        for k in (
+                            "subindustry",
+                            "sic",
+                            "sicCode",
+                            "classificationSource",
+                            "classificationUrl",
+                            "country",
+                            "cap",
+                            "exchange",
+                        )
                     },
                     logo=(store.ROOT / "web/logos" / (c["ticker"] + ".png")).exists(),
                     topics=[],
