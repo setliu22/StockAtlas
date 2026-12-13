@@ -1,12 +1,18 @@
 # StockAtlas
 
+[Open StockAtlas](https://stockatlas.onrender.com/) · [Try a two-step search](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO)
+
+**Business links** searches excerpts from 4,148 annual reports for 3,659 issuers. Search a topic or ticker, follow up to three named relationships and check the SEC passage for each step. Filter by filing date to inspect earlier disclosures. A relationship path can suggest a research question. It does not establish a financial benefit.
+
+See [the search and deployment guide](WEB.md#trace-business-links) for the inverted index, ranking, benchmark and incremental SEC updater. The free deployment uses a packaged snapshot.
+
 ## Web application
 
 Run `python3 -m pip install -r requirements.txt` and `python3 server.py`, then open [Research](http://127.0.0.1:8765/). Search for a company and select a similarity score to see what it has in common with another business.
 
 **With SEC filing text** means StockAtlas has at least one passage from a company’s annual report. On Research, this filter keeps only comparisons with passages for the selected company and the other company. **Industry match only** means at least one company is missing filing text in StockAtlas. You can still look for its reports on SEC.gov.
 
-The [directory](http://127.0.0.1:8765/?view=directory), [full graph](http://127.0.0.1:8765/network), comparisons and watchlist cover 4,803 companies, including [1,823 microcaps](http://127.0.0.1:8765/network?cap=micro). StockAtlas has 7,715 passages from 1,737 filings for 1,720 companies. See the [web app guide](WEB.md) for examples, sources and tests.
+The [directory](http://127.0.0.1:8765/?view=directory), [full graph](http://127.0.0.1:8765/network), comparisons and watchlist cover 4,803 companies, including [1,823 microcaps](http://127.0.0.1:8765/network?cap=micro). The comparison index has 7,715 passages from 1,737 filings for 1,720 companies. See the [web app guide](WEB.md) for examples, sources and tests.
 
 ## Portable application
 

@@ -9,6 +9,49 @@ python3 server.py
 
 Open [StockAtlas](http://127.0.0.1:8765/). The local development server binds to loopback. No API keys, accounts, database setup, or SEC downloads are required. Change the port with `--port 8766`. The web project ZIP includes the model in StockAtlas-Neural.html. If working from source without the HTML, prepare the pinned assets once with `python3 neural/bundle.py --download --prepare-only`. Keyword search and graph traversal also work without Node or the neural assets.
 
+## Trace business links
+
+Open [the nuclear energy example](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO) or select **Business links** in the search box. You can also choose **Trace business links** on a company profile. Each step shows the reporting company, the named counterparty, the filing date, a passage and the original SEC link. The URL preserves the query, filters and selected destination.
+
+- Search for **nuclear energy** and choose **2–3 steps**. Select **CRDO**. Constellation reports a power purchase agreement with Microsoft. Credo describes working with Microsoft on networking technology. Those are two separate disclosures. The filings do not say that nuclear demand drives Credo’s sales.
+- Search for **WMT** and follow **Suppliers** to find companies that report selling to Walmart. **Customers** follows the opposite direction. Selecting **All links** also includes collaborations and agreements whose wording alone does not establish buyer and seller roles.
+- Search for **CEG**, select **Direct only**, and set **Filed by** to 2025-12-31. Compare the disclosed counterparties with the results after clearing the date. Each date uses the latest indexed 10-K per filer on or before that day. A missing mention does not establish the end of an agreement.
+
+### Coverage and retrieval
+
+The separate business-link index includes **4,148 Form 10-K reports for 3,659 issuers**, filed from February 15, 2024 through May 29, 2026. Of these issuers, 489 have two reports. The 19,812 indexed excerpts include 367 relationship observations across all versions. Keeping one latest report per issuer leaves 16,976 excerpts and 325 observations. These counts refer to the packaged snapshot. Company comparisons, the directory filing filter, and the topic graph continue to use the smaller passage collection described below.
+
+The [pinned filing archive](https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020/tree/6f9d160c13a458decdf5d0ea80715e21db1109c0) supplies an initial filing window per issuer plus a prior year where available for the original S&P directory. Four of 4,152 candidates lacked sufficient visible text. The backfill chooses candidates by accession year and accession string. It does not cover all filings. It prefers Item 1 and falls back to an early text window. The extractor keeps up to ten topic excerpts per filing plus named relationship excerpts. The rule-based name resolver looks immediately after sales, sourcing, agreement, collaboration and dependency phrases. It rejects known ambiguities and some negated or conditional wording. It can miss later names in lists, misattribute a subsidiary, or pick up past agreements. Inspect the cited filing before relying on a match.
+
+The API accepts `GET /api/relationships?q=nuclear+energy&minimum=2&hops=3&direction=any&asOf=2026-05-29`. The step range defaults to 1–3. Direction accepts `any`, `upstream` and `downstream`. Omit the date for the latest indexed reports. The response contains coverage, matching seed count and up to 40 destinations with the strongest path found for each.
+
+1. Exact names and tickers start from that company. For text, the search engine uses its own SQLite posting lists, term counts and passage lengths. It ranks passages containing all retained query terms by BM25 with k1 = 1.2 and b = 0.75. It ignores common question words and considers up to 16 distinct terms.
+2. Up to 25 connected starting companies receive weight 1 / (1 + 0.1 × zero-based rank). Each step multiplies that weight by 0.85 for sales, supply or dependency evidence and 0.70 for other links. After the first step, the score also divides by 1 + log₂(intermediate degree) / 4. Scores rank paths and have no probability interpretation.
+3. The traversal keeps the 200 highest-scoring candidates per depth, avoids cycles and excludes starting companies and destinations reached below the minimum step count. The API preserves the filing direction separately from traversal order. Paths are approximate and need not represent a flow of goods, revenue or risk.
+
+### Build, update and deploy
+
+The web server initializes the SQLite index automatically. Recreate the packaged data from the pinned mirror with the following commands. The first can download several gigabytes. Review missing accessions in its output before publishing the compressed snapshot.
+
+```sh
+python3 -m pipeline.backfill --fetch
+python3 -m pipeline.relationships
+python3 -m benchmark.relationships
+```
+
+For incremental updates on persistent storage, set `SEC_CONTACT` to a real email address for the SEC User-Agent. Run one updater per database. The first example checks two issuers once and the second polls the directory six hours after each completed run.
+
+```sh
+python3 -m pipeline.refresh --ticker CEG --ticker MSFT
+python3 -m pipeline.refresh --interval-hours 6
+```
+
+The updater checks each issuer’s latest unamended 10-K in recent submissions. Three workers share a request-start interval of 250 ms and retry transient errors. Known accessions skip document downloads. Each new filing, its postings and the graph version commit together. Failed issuers can be retried without reimporting successful ones. A read transaction keeps the postings and cached graph consistent while writes continue. The next business-link query sees committed changes without a server restart. The updater leaves the comparison and embedding snapshots unchanged.
+
+The free Render service uses [render.yaml](render.yaml), one threaded Gunicorn worker and native ONNX Runtime with the pinned BGE model. The build prepares model assets and both indexes. There is no persistent disk or scheduled updater on the free service. Publish a new packaged snapshot to update that deployment. Check [service health](https://stockatlas.onrender.com/healthz) after deployment.
+
+The relationship benchmark varies the traversal limit over seven development queries with 21 expected paths. It measures the mean fraction of each query’s expected paths recovered in the first five results and reports median and 95th-percentile local engine latency. The examples were chosen from this corpus. This diagnostic does not estimate extraction precision, economic causality or performance on unseen questions.
+
 ## Find similar companies
 
 1. Open [NVIDIA](http://127.0.0.1:8765/?company=NVDA). Select AMD’s score to see which industries and filing topics they share. Select **Compare these two** to put them side by side, or select AMD’s name to see companies similar to AMD.
@@ -58,7 +101,7 @@ An automated mention has weight `min(1, log(1 + hits) / log(12))`. Reviewed exce
 
 ### Data and limitations
 
-The shipped snapshot covers **4,803 distinct issuers**. Of those, **1,720 have indexed excerpts** and 3,083 have directory information only. Subindustry labels come from the smaller original directory. The index includes 40 reviewed claims and 7,675 automated mentions across 69 topics and 1,737 filing URLs. Two glossary or pre/post-Medicare windows were excluded at import. A fiscal year label denotes a reporting period. Calendar dates come from filing headers. The market snapshot and the filings can differ in age. There is no live market feed.
+The comparison snapshot covers **4,803 distinct issuers**. Of those, **1,720 have indexed excerpts** and 3,083 have directory information only. Subindustry labels come from the smaller original directory. The index includes 40 reviewed claims and 7,675 automated mentions across 69 topics and 1,737 filing URLs. Two glossary or pre/post-Medicare windows were excluded at import. A fiscal year label denotes a reporting period. Calendar dates come from filing headers. The market snapshot and the filings can differ in age. There is no live market feed.
 
 - [Company directory](https://github.com/datasets/s-and-p-500-companies/tree/a6de961f8a9623c120ecd31faa75b4ccfe50f108) from the datasets project, derived from [Wikipedia](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies). Share classes with the same CIK are aliases. Original StockAtlas coverage adds Modine.
 - [SEC submissions mirror](https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020/tree/6f9d160c13a458decdf5d0ea80715e21db1109c0) by juand-r. The importer selects one candidate per CIK by accession year and accession string. It checks the CIK, accession and primary form, then parses a bounded initial range of the report. It prefers Item 1 and falls back to an early text window if headings are missing. This selection can miss later or additional filings.
@@ -69,7 +112,7 @@ The shipped snapshot covers **4,803 distinct issuers**. Of those, **1,720 have i
 
 `pipeline/store.py` joins `pipeline/market.json`, `pipeline/snapshot.json`, `pipeline/micro.json` and the reviewed `data.json` by CIK and synchronizes the result into `instance/atlas.db` on startup. Issuer digests skip unchanged rows. In one SQLite transaction the importer replaces changed issuer subgraphs, removes absent rows and updates the FTS5 index. Stop the server before a data rebuild and restart afterward to refresh the in-memory graph.
 
-The API runs weighted BM25 over issuer metadata and individual quotes, with exact ticker and company name checks. A persistent Node subprocess loads the local quantized BGE encoder, verifies asset checksums and encodes search queries. NumPy scores all normalized 384-dimensional excerpt vectors by dot product and keeps each issuer's best match. Combined search (API mode `hybrid`) sums reciprocal ranks with k = 60. Dense retrieval retains at most 100 issuers with scores above or equal to 0.48 and within 0.13 of the best hit. Combined search skips query encoding for exact company identities. The bundled excerpt index supports peer scoring without a query encoder.
+The API runs weighted BM25 over issuer metadata and individual quotes, with exact ticker and company name checks. In the default local configuration, a persistent Node subprocess loads the local quantized BGE encoder, verifies asset checksums and encodes search queries. NumPy scores all normalized 384-dimensional excerpt vectors by dot product and keeps each issuer's best match. Combined search (API mode `hybrid`) sums reciprocal ranks with k = 60. Dense retrieval retains at most 100 issuers with scores above or equal to 0.48 and within 0.13 of the best hit. Combined search skips query encoding for exact company identities. The bundled excerpt index supports peer scoring without a query encoder.
 
 Find connections and Related search (API route `/api/discover`) require a reviewed activity or at least two matching phrases at each end of a link. Dijkstra traversal uses a bipartite graph of companies and topics. A step through a topic costs 2 plus log₂ of its issuer count and 1 for each unreviewed endpoint. Indirect search expands up to five lexical seeds through different topics, penalizes broad topics and automated claims, and excludes all direct keyword candidates. Scores are ranking heuristics, never probabilities.
 

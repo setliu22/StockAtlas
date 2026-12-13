@@ -65,6 +65,9 @@ const assert = require('node:assert/strict');
       await p.locator('#modal .citation a[href^="https://www.sec.gov/Archives/"]').count(),
       3,
     );
+    assert.equal(new URL(p.url()).searchParams.get('result'), 'CRDO');
+    await p.reload();
+    await see('#modal .tracePath:has-text("CRDO")');
     await action('backToLinks');
     await p.fill('#q', 'CEG');
     await p.selectOption('[data-trace=range]', 'direct');

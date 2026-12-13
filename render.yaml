@@ -4,6 +4,7 @@ services:
     runtime: python
     plan: free
     branch: main
+    region: virginia
     buildCommand: pip install -r requirements-render.txt && python neural/bundle.py --download --prepare-only --native-only && python -m pipeline.store && python -m pipeline.relationships
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 'server:create_app()'
     healthCheckPath: /healthz

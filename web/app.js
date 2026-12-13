@@ -184,6 +184,14 @@ function syncURL(push = false) {
   const url = new URL(location.href);
   url.search = '';
   url.searchParams.set('company', state.t);
+  const q = $('q').value.trim();
+  if (state.mode === 'relationships' && q) {
+    url.searchParams.set('trace', q);
+    if (trace.range !== 'all') url.searchParams.set('range', trace.range);
+    if (trace.direction !== 'any') url.searchParams.set('direction', trace.direction);
+    if (trace.asOf) url.searchParams.set('asOf', trace.asOf);
+    if (trace.result) url.searchParams.set('result', trace.result);
+  }
   if (state.view !== 'explore') url.searchParams.set('view', state.view);
   if (state.sector) url.searchParams.set('sector', state.sector);
   if (state.scope) url.searchParams.set('topic', state.scope);
@@ -206,6 +214,19 @@ function fromURL() {
   state.filings = show.includes('filings');
   state.page = Math.max(0, parseInt(p.get('page')) - 1 || 0);
   state.sort = p.get('sort') === 'cap' ? 'cap' : 'ticker';
+  clearSearch();
+  if (p.get('trace')) {
+    state.mode = 'relationships';
+    trace.range = ['direct', 'indirect'].includes(p.get('range')) ? p.get('range') : 'all';
+    trace.direction = ['upstream', 'downstream'].includes(p.get('direction'))
+      ? p.get('direction')
+      : 'any';
+    trace.asOf = /^\d{4}-\d{2}-\d{2}$/.test(p.get('asOf')) ? p.get('asOf') : '';
+    $('q').value = p.get('trace').slice(0, 300);
+    $('q').focus();
+    search();
+    trace.result = p.get('result');
+  }
   refresh();
 }
 function source(f, quoted = false) {
@@ -584,6 +605,11 @@ async function findRelationships(q, id) {
   const data = await get('relationships?' + params);
   if (id !== queryId) return;
   searchRows = data.results;
+  const target = searchRows.find((r) => r.ticker === trace.result);
+  if (trace.result && !target) {
+    trace.result = null;
+    syncURL();
+  }
   $('matches').innerHTML =
     `<small>${fmt(data.reports)} reports · ${fmt(data.relationships)} named links${data.latest ? ' · Latest filing ' + esc(data.latest) : ''}</small>` +
     (searchRows.length
@@ -595,11 +621,14 @@ async function findRelationships(q, id) {
           )
           .join('')
       : `<p>${data.matches ? 'No named links found for this search. Try all links or a different date.' : 'No matching filing passage or company found. Try a ticker or fewer words.'}</p>`);
+  if (target && !$('results').hidden) traceDialog(target);
 }
 function traceDialog(hit) {
+  trace.result = hit.ticker;
+  syncURL();
   const labels = {
-    customer: 'reports sales to or names as a customer',
-    supplier: 'names as a supplier',
+    customer: 'reports sales to',
+    supplier: 'reports sourcing from',
     'power agreement': 'reports a power purchase agreement with',
     agreement: 'reports an agreement with',
     collaboration: 'describes collaboration with',
@@ -642,6 +671,8 @@ function search() {
   const q = $('q').value.trim(),
     id = ++queryId;
   clearTimeout(timer);
+  trace.result = null;
+  if (state.mode === 'relationships' || new URL(location.href).searchParams.has('trace')) syncURL();
   $('filters').hidden = true;
   $('results').hidden = false;
   document.querySelector('.query label kbd').hidden = !!q;
@@ -1129,6 +1160,12 @@ document.addEventListener('keydown', (e) => {
     $('q').blur();
   }
 });
+$('modal').addEventListener('close', () => {
+  if (trace.result && !$('modal').open) {
+    trace.result = null;
+    syncURL();
+  }
+});
 window.addEventListener('popstate', fromURL);
 async function start() {
   catalog = await get('catalog');
@@ -1156,14 +1193,7 @@ async function start() {
   window.addEventListener('storage', (e) => {
     if (e.key === 'atlas-watch' || e.key === 'atlas-picks') reloadLists();
   });
-  const query = new URLSearchParams(location.search).get('trace');
   fromURL();
-  if (query) {
-    state.mode = 'relationships';
-    $('q').value = query.slice(0, 300);
-    $('q').focus();
-  }
-  if (document.activeElement === $('q')) search();
 }
 start().catch((e) => {
   $('detail').textContent = e.message;
