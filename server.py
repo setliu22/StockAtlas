@@ -266,11 +266,12 @@ def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     current = Atlas(path)
     reader = os.environ.get("ATLAS_READER_URL")
+    replica = durable.Replica(path, reader)
 
     def update_directory(path, url):
         nonlocal current
         listing_seq = durable.pull_listings(path, url)
-        durable.pull(path, url)
+        durable.pull(path, url, coverage_only=True)
         with closing(store.connect(path)) as db:
             filing_seq = coverage.latest_seq(db)
         if listing_seq > current.listing_seq or filing_seq > current.filing_seq:
@@ -363,7 +364,7 @@ def create_app(path=store.DB):
             return jsonify(
                 error="Check the search, date, direction and range of 1–3 steps."
             ), 400
-        status = directory.status
+        status = replica.check()
         results = atlas.relationships.search(
             q, int(hops), as_of, direction, int(minimum)
         )

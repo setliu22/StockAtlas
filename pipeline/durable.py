@@ -136,12 +136,13 @@ def pull_listings(path, url):
         return cursor
 
 
-def pull(path, url):
+def pull(path, url, *, coverage_only=False):
     """Fetch deltas only. Advance the cursor in the same transaction as each index batch."""
     total = 0
+    cursor_table = "coverage_cursor" if coverage_only else "sync_cursor"
     with closing(store.connect(path)) as db, connect(url) as pg:
         db.execute(
-            "CREATE TABLE IF NOT EXISTS filing_sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
+            f"CREATE TABLE IF NOT EXISTS {cursor_table}(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
         )
         db.execute("""
             CREATE TABLE IF NOT EXISTS live_filing(
@@ -150,7 +151,7 @@ def pull(path, url):
         """)
         while True:
             cursor = db.execute(
-                "SELECT COALESCE(MAX(seq),0) FROM filing_sync_cursor"
+                f"SELECT COALESCE(MAX(seq),0) FROM {cursor_table}"
             ).fetchone()[0]
             batch = pg.execute(
                 """
@@ -164,14 +165,16 @@ def pull(path, url):
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 for seq, row in batch:
-                    relationships.put(db, row)
+                    if coverage_only:
+                        db.execute(
+                            "INSERT OR IGNORE INTO live_filing VALUES(?,?)",
+                            (seq, json.dumps(row)),
+                        )
+                    else:
+                        relationships.put(db, row)
                     total += 1
-                    db.execute(
-                        "INSERT OR IGNORE INTO live_filing VALUES(?,?)",
-                        (seq, json.dumps(row)),
-                    )
                 db.execute(
-                    """INSERT INTO filing_sync_cursor VALUES(1,?)
+                    f"""INSERT INTO {cursor_table} VALUES(1,?)
                     ON CONFLICT(id) DO UPDATE SET seq=max(seq,excluded.seq)""",
                     (batch[-1][0],),
                 )

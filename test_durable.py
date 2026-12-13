@@ -83,7 +83,8 @@ USED|Former issuer|N|N""",
             added="2026-12-13",
         )
 
-        def pull_report(path, _url):
+        def pull_report(path, _url, *, coverage_only=False):
+            self.assertTrue(coverage_only)
             report = dict(
                 cik=row["cik"],
                 url="https://www.sec.gov/Archives/edgar/data/9999999999/999999999926000001/test.htm",
