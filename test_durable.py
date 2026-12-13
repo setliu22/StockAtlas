@@ -82,18 +82,40 @@ USED|Former issuer|N|N""",
             seq=10,
             added="2026-12-13",
         )
+
+        def pull_report(path, _url):
+            report = dict(
+                cik=row["cik"],
+                url="https://www.sec.gov/Archives/edgar/data/9999999999/999999999926000001/test.htm",
+                date="2026-12-13",
+                mentions=[
+                    dict(
+                        label="Water infrastructure",
+                        quote="We build water infrastructure.",
+                        hits=2,
+                    )
+                ],
+            )
+            with store.connect(path) as db:
+                db.execute(
+                    "INSERT OR IGNORE INTO live_filing VALUES(1,?)",
+                    (json.dumps(report),),
+                )
+            return 1
+
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.dict(os.environ, ATLAS_READER_URL="test"),
             patch("pipeline.durable.listings", return_value=[row]) as fetch,
-            patch("pipeline.durable.pull", return_value=0),
+            patch("pipeline.durable.pull", side_effect=pull_report),
         ):
             path = Path(tmp) / "atlas.db"
             client = create_app(path).test_client()
             data = client.get("/api/network").get_json()
             self.assertEqual(data["addedCompanies"], 1)
             self.assertIn("TSTZZ", [c["ticker"] for c in data["companies"]])
-            self.assertEqual(client.get("/api/network/9999999999").get_json(), [])
+            evidence = client.get("/api/network/9999999999").get_json()
+            self.assertEqual([r["topic"] for r in evidence], ["Water infrastructure"])
             self.assertEqual(
                 client.get("/api/search?q=TSTZZ").get_json()[0]["ticker"], "TSTZZ"
             )
