@@ -1611,3 +1611,55 @@ dialog button[data-company] {
   padding: 12px;
   border-top: 1px solid var(--line);
 }
+
+#homeIntro,
+#homeExamples {
+  display: none;
+}
+.home #homeIntro,
+.home #homeExamples {
+  display: block;
+  max-width: 720px;
+  margin-inline: auto;
+}
+.home #homeIntro {
+  margin-top: clamp(52px, 13vh, 144px);
+}
+.home #homeTitle {
+  max-width: 630px;
+  font-size: clamp(34px, 6vw, 60px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.home #homeIntro > p:last-child {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.home #toolbar {
+  max-width: 720px;
+  position: relative;
+  padding-block: 10px;
+}
+.home #toolbar .filter {
+  display: none;
+}
+.home #homeExamples {
+  display: flex;
+  align-items: center;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 740px) {
+  .home #homeIntro {
+    margin-inline: 14px;
+    margin-top: clamp(44px, 10vh, 78px);
+  }
+  .home #homeExamples {
+    margin-inline: 14px;
+  }
+  .home #workspace {
+    min-height: calc(100dvh - 96px);
+  }
+}

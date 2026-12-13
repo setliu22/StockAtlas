@@ -164,6 +164,13 @@ class WebAPI(unittest.TestCase):
             self.assertIn("industry", peers[peer]["fields"])
             self.assertFalse({"CDTG", "DXST"}.intersection(peers))
 
+    def test_packaged_directory_contains_verified_listings(self):
+        catalog = self.client.get("/api/catalog").get_json()
+        companies = {c["ticker"]: c for c in catalog["companies"]}
+        for ticker in ("ASML", "ARM", "TSM"):
+            self.assertIn(ticker, companies)
+            self.assertIsNone(companies[ticker]["cap"])
+
     def test_anf_has_sec_filing_excerpts(self):
         record = self.client.get("/api/company/ANF").get_json()
         self.assertIn("Retail stores", record["company"]["topics"])

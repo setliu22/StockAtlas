@@ -10,13 +10,13 @@
     <script defer src="/assets/market.js"></script>
     <script defer src="/assets/app.js"></script>
   </head>
-  <body>
+  <body class="home listing">
     <header>
       <a href="/" class="brand"
         ><img src="/assets/mark.svg" width="35" height="35" alt="" />StockAtlas</a
       >
       <nav>
-        <button data-view="explore"><i data-i="Compass"></i>Research</button>
+        <button data-view="home"><i data-i="Compass"></i>Home</button>
         <a href="/network" class="graphlink"><i data-i="Network"></i>Full graph</a>
         <button data-view="directory"><i data-i="Building2"></i>Companies</button>
         <button data-view="saved">
@@ -34,6 +34,10 @@
     </header>
     <main>
       <section id="workspace">
+        <section id="homeIntro" aria-labelledby="homeTitle">
+          <h1 id="homeTitle">Find the companies behind an industry.</h1>
+          <p>Follow business relationships back to the SEC filings that document them.</p>
+        </section>
         <div id="toolbar">
           <div class="query">
             <label
@@ -43,7 +47,8 @@
                 type="text"
                 maxlength="300"
                 autocomplete="off"
-                placeholder="Company, ticker or topic…"
+                disabled
+                placeholder="Loading the company index…"
                 aria-label="Search all companies by name, ticker or topic"
               /><kbd>/</kbd></label
             >
@@ -59,6 +64,9 @@
             <i data-i="SlidersHorizontal"></i><span>Filters</span>
           </button>
           <div id="filters" class="pop" hidden></div>
+        </div>
+        <div id="homeExamples">
+          <a class="outline" href="/?trace=nuclear+energy&range=indirect">Try nuclear energy <i data-i="ArrowRight"></i></a>
         </div>
         <div id="directory" aria-live="polite"></div>
       </section>

@@ -83,8 +83,7 @@ USED|Former issuer|N|N""",
             added="2026-12-13",
         )
 
-        def pull_report(path, _url, *, coverage_only=False):
-            self.assertTrue(coverage_only)
+        def pull_report(path, _url):
             report = dict(
                 cik=row["cik"],
                 url="https://www.sec.gov/Archives/edgar/data/9999999999/999999999926000001/test.htm",
@@ -113,7 +112,7 @@ USED|Former issuer|N|N""",
             path = Path(tmp) / "atlas.db"
             client = create_app(path).test_client()
             data = client.get("/api/network").get_json()
-            self.assertEqual(data["addedCompanies"], 1)
+            self.assertEqual(data["addedCompanies"], len(listings.packaged()) + 1)
             self.assertIn("TSTZZ", [c["ticker"] for c in data["companies"]])
             evidence = client.get("/api/network/9999999999").get_json()
             self.assertEqual([r["topic"] for r in evidence], ["Water infrastructure"])
@@ -210,6 +209,8 @@ class DurableStorage(unittest.TestCase):
                 relationships.bootstrap(db, snapshot)
                 self.assertEqual(durable.pull(path, url), 1)
                 self.assertEqual(durable.pull(path, url), 0)
+                durable.project_relationships(path)
+                durable.project_relationships(path)
                 self.assertEqual(
                     db.execute("SELECT count(*) FROM report").fetchone()[0], 2
                 )

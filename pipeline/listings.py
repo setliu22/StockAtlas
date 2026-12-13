@@ -6,6 +6,7 @@ import os
 import re
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import requests
 
@@ -168,6 +169,10 @@ def discover(companies, client):
 
     with ThreadPoolExecutor(3) as pool:
         yield from pool.map(inspect, groups)
+
+
+def packaged():
+    return json.loads(Path(__file__).with_name("listings_snapshot.json").read_text())
 
 
 def merge(companies, listings):

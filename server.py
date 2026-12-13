@@ -32,6 +32,7 @@ class Atlas:
         db = store.connect(path)
         try:
             rows = store.records()
+            listings.merge(rows, listings.packaged())
             additions = durable.cached_listings(db)
             self.listing_seq = additions[-1]["seq"] if additions else 0
             listings.merge(rows, additions)
@@ -266,12 +267,11 @@ def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     current = Atlas(path)
     reader = os.environ.get("ATLAS_READER_URL")
-    replica = durable.Replica(path, reader)
 
     def update_directory(path, url):
         nonlocal current
         listing_seq = durable.pull_listings(path, url)
-        durable.pull(path, url, coverage_only=True)
+        durable.pull(path, url)
         with closing(store.connect(path)) as db:
             filing_seq = coverage.latest_seq(db)
         if listing_seq > current.listing_seq or filing_seq > current.filing_seq:
@@ -308,6 +308,7 @@ def create_app(path=store.DB):
             semantic=atlas.live,
             vectors=atlas.matrix is not None,
             **atlas.market,
+            sync=directory.status,
             filings=sum(len(c["filings"]) for c in atlas.companies.values()),
             evidence=len(atlas.edges),
             reviewed=sum(r["role"] != "mentions" for r in atlas.edges.values()),
@@ -364,11 +365,11 @@ def create_app(path=store.DB):
             return jsonify(
                 error="Check the search, date, direction and range of 1–3 steps."
             ), 400
-        status = replica.check()
+        durable.project_relationships(path)
         results = atlas.relationships.search(
             q, int(hops), as_of, direction, int(minimum)
         )
-        return jsonify(**results, sync=status)
+        return jsonify(**results, sync=directory.status)
 
     @app.get("/api/discover")
     def discover():

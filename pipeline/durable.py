@@ -13,7 +13,7 @@ import certifi
 import psycopg
 from psycopg.types.json import Jsonb
 
-from pipeline import relationships, store
+from pipeline import coverage, relationships, store
 
 INSERT = """
 INSERT INTO stockatlas.filings (accession, cik, filed, payload)
@@ -136,48 +136,48 @@ def pull_listings(path, url):
         return cursor
 
 
-def pull(path, url, *, coverage_only=False):
-    """Fetch deltas only. Advance the cursor in the same transaction as each index batch."""
+def pull(path, url):
+    """Fetch each SEC filing once for both local views."""
     total = 0
-    cursor_table = "coverage_cursor" if coverage_only else "sync_cursor"
     with closing(store.connect(path)) as db, connect(url) as pg:
-        db.execute(
-            f"CREATE TABLE IF NOT EXISTS {cursor_table}(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
-        )
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS live_filing(
-                seq INTEGER PRIMARY KEY, payload TEXT NOT NULL
-            )
-        """)
+        cursor = coverage.latest_seq(db)
         while True:
-            cursor = db.execute(
-                f"SELECT COALESCE(MAX(seq),0) FROM {cursor_table}"
-            ).fetchone()[0]
             batch = pg.execute(
                 """
                 SELECT seq,payload FROM stockatlas.filings
                 WHERE origin='sec' AND seq > %s ORDER BY seq LIMIT 250
-            """,
+                """,
                 (cursor,),
             ).fetchall()
             if not batch:
                 return total
             with db:
-                db.execute("BEGIN IMMEDIATE")
-                for seq, row in batch:
-                    if coverage_only:
-                        db.execute(
-                            "INSERT OR IGNORE INTO live_filing VALUES(?,?)",
-                            (seq, json.dumps(row)),
-                        )
-                    else:
-                        relationships.put(db, row)
-                    total += 1
-                db.execute(
-                    f"""INSERT INTO {cursor_table} VALUES(1,?)
-                    ON CONFLICT(id) DO UPDATE SET seq=max(seq,excluded.seq)""",
-                    (batch[-1][0],),
+                db.executemany(
+                    "INSERT OR IGNORE INTO live_filing VALUES(?,?)",
+                    [(seq, json.dumps(report)) for seq, report in batch],
                 )
+            cursor = batch[-1][0]
+            total += len(batch)
+
+
+def project_relationships(path):
+    """Build relationship postings from local reports when the graph needs them."""
+    with closing(store.connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
+        )
+        changes = db.execute(
+            "SELECT seq,payload FROM live_filing WHERE seq > COALESCE((SELECT seq FROM sync_cursor),0) ORDER BY seq"
+        )
+        last = None
+        for last, payload in changes:
+            relationships.put(db, json.loads(payload))
+        if last is not None:
+            db.execute(
+                "INSERT INTO sync_cursor VALUES(1,?) ON CONFLICT(id) DO UPDATE SET seq=excluded.seq",
+                (last,),
+            )
 
 
 class Replica:

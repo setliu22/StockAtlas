@@ -42,8 +42,8 @@ const opts = (list, value) =>
     )
     .join('');
 const state = {
-  t: 'NVDA',
-  view: 'explore',
+  t: '',
+  view: 'home',
   charts: false,
 
   sector: '',
@@ -182,10 +182,12 @@ function updateCounts() {
   } catch {}
 }
 function syncURL(push = false) {
-  document.querySelector('.graphlink').href = '/network?from=' + encodeURIComponent(state.t);
+  document.querySelector('.graphlink').href = state.t
+    ? '/network?from=' + encodeURIComponent(state.t)
+    : '/network';
   const url = new URL(location.href);
   url.search = '';
-  url.searchParams.set('company', state.t);
+  if (state.t) url.searchParams.set('company', state.t);
   const q = $('q').value.trim();
   if (state.mode === 'relationships' && q) {
     url.searchParams.set('trace', q);
@@ -194,7 +196,7 @@ function syncURL(push = false) {
     if (trace.asOf) url.searchParams.set('asOf', trace.asOf);
     if (trace.result) url.searchParams.set('result', trace.result);
   }
-  if (state.view !== 'explore') url.searchParams.set('view', state.view);
+  if (['directory', 'saved'].includes(state.view)) url.searchParams.set('view', state.view);
   if (state.view === 'saved' && state.charts) url.searchParams.set('display', 'charts');
   if (state.sector) url.searchParams.set('sector', state.sector);
   if (state.scope) url.searchParams.set('topic', state.scope);
@@ -202,14 +204,17 @@ function syncURL(push = false) {
   if (state.page) url.searchParams.set('page', state.page + 1);
   if (state.sort === 'cap') url.searchParams.set('sort', 'cap');
   history[push ? 'pushState' : 'replaceState']({}, '', url);
-  document.title =
-    (state.view === 'explore' ? state.t : state.view === 'saved' ? 'Watchlist' : 'Companies') +
-    ' · StockAtlas';
+  const label = { explore: state.t, saved: 'Watchlist', directory: 'Companies' }[state.view];
+  document.title = label ? label + ' · StockAtlas' : 'StockAtlas';
 }
 function fromURL() {
   const p = new URLSearchParams(location.search);
-  state.t = Object.hasOwn(companies, p.get('company')) ? p.get('company') : 'NVDA';
-  state.view = ['directory', 'saved'].includes(p.get('view')) ? p.get('view') : 'explore';
+  state.t = Object.hasOwn(companies, p.get('company')) ? p.get('company') : '';
+  state.view = ['directory', 'saved'].includes(p.get('view'))
+    ? p.get('view')
+    : state.t
+      ? 'explore'
+      : 'home';
   state.charts = state.view === 'saved' && p.get('display') === 'charts';
   state.scope = Object.hasOwn(catalog.topics, p.get('topic')) ? p.get('topic') : '';
   const sector =
@@ -280,7 +285,7 @@ function navigate(view, t = state.t, scope = '', hit = null) {
   hidePops();
   Object.assign(state, {
     view,
-    t,
+    t: view === 'home' ? '' : t,
     scope,
     sector: '',
     page: 0,
@@ -298,9 +303,12 @@ async function refresh(hit) {
   const id = ++revision;
   const research = state.view === 'explore';
   document.body.classList.toggle('listing', !research);
+  document.body.classList.toggle('home', state.view === 'home');
   document
     .querySelectorAll('[data-view]')
-    .forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
+    .forEach((b) =>
+      b.classList.toggle('active', b.dataset.view === state.view && !!b.closest('nav')),
+    );
   updateCounts();
   syncURL();
   window.scrollTo(0, 0);
@@ -370,9 +378,9 @@ function renderDetail({ company: c, evidence }) {
       .join(
         '',
       )}</div><p class="note">Select a topic to read the passage. Mention counts cover only the sections we searched. “Reviewed” means someone checked the activity against the filing.</p>`
-        : '<p class="note">StockAtlas has no SEC filing text for ' +
-          t +
-          '. The ranking uses industry categories alone. You can still read the original reports on SEC.gov.</p>'
+        : c.filings.length
+          ? `<p class="note">We found an annual report from ${esc(c.filings.at(-1).period)}. No passages matched our topics.</p>${source(c.filings.at(-1))}`
+          : '<p class="note">We haven’t indexed an annual report for this company. Check SEC.gov for filings.</p>'
     }`;
 }
 function showEvidence(topic = '', id) {
@@ -440,6 +448,10 @@ function priceCard(c) {
   </article>`;
 }
 function directory() {
+  if (state.view === 'home') {
+    $('directory').replaceChildren();
+    return;
+  }
   const research = state.view === 'explore',
     watch = state.view === 'saved';
   const sourceRows = listSource();
@@ -689,7 +701,9 @@ function traceDialog(hit) {
     collaboration: 'describes collaboration with',
     dependency: 'describes reliance on',
   };
-  const quote = (e) => `<article class="citation"><div class="kind">${esc(e.ticker)} · Annual report</div>
+  const quote = (
+    e,
+  ) => `<article class="citation"><div class="kind">${esc(e.ticker)} · Annual report</div>
     <blockquote>…${esc(e.quote)}…</blockquote>${source(e, true)}</article>`;
   modal(
     'Business links · ' + hit.ticker,
@@ -1070,6 +1084,7 @@ function sources() {
   modal(
     'Data sources',
     `<h3>${fmt(catalog.companies.length)} companies · ${fmt(catalog.companies.filter(coverage).length)} with SEC filing text</h3>
+ <p>${{ pending: 'Checking for updates. Showing the packaged index until the check completes.', cached: 'The refresh is unavailable. Showing the last available index.', packaged: 'Showing the packaged index.' }[catalog.sync] || 'Live filing and listing sync is up to date.'}</p>
  <p>StockAtlas groups share classes under one company using its SEC identifier. We combine a <a href="https://github.com/JANalytics/us-stock-universe" target="_blank" rel="noopener">company directory</a>, <a href="https://github.com/zyhe16/top-us-stock-tickers" target="_blank" rel="noopener">Nasdaq market data</a> and <a href="https://github.com/datasets/s-and-p-500-companies" target="_blank" rel="noopener">subindustry data</a>.</p>
  <p>Each StockAtlas industry belongs to one sector. We use the company’s primary business, so a utility supplier can appear in Industrials. We map directory subindustries or SEC industry codes to these groups, using Nasdaq as a fallback. Where a filing clarifies a broad code, the company profile links to it.</p>
  <p>Market cap is the reported value of a company’s shares on ${catalog.asOf}. The microcap filter groups unknown values with companies below $300 million. New SEC listings have no market cap until market data is available.</p>
@@ -1234,6 +1249,8 @@ $('modal').addEventListener('close', () => {
 window.addEventListener('popstate', fromURL);
 async function start() {
   catalog = await get('catalog');
+  $('q').disabled = false;
+  $('q').placeholder = 'Company, ticker or topic…';
   if (catalog.semantic) state.mode = 'hybrid';
   companies = Object.fromEntries(catalog.companies.map((c) => [c.ticker, c]));
   function stored(k) {
@@ -1266,6 +1283,7 @@ async function start() {
   fromURL();
 }
 start().catch((e) => {
-  $('detail').textContent = e.message;
+  $('directory').textContent = e.message;
+  $('q').placeholder = 'Search unavailable';
   notify(e.message);
 });

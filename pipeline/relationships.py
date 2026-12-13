@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import date
 from threading import Lock
 
@@ -22,12 +22,16 @@ CREATE TABLE IF NOT EXISTS relation(
  report_id INTEGER REFERENCES report ON DELETE CASCADE, other TEXT, kind TEXT, name TEXT, quote TEXT,
  PRIMARY KEY(report_id,other,kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS excerpt(
- id INTEGER PRIMARY KEY, report_id INTEGER REFERENCES report ON DELETE CASCADE, quote TEXT, length INTEGER);
+ id INTEGER PRIMARY KEY, report_id INTEGER REFERENCES report ON DELETE CASCADE, quote TEXT);
 CREATE INDEX IF NOT EXISTS excerpt_report ON excerpt(report_id);
-CREATE TABLE IF NOT EXISTS posting(
- term TEXT, excerpt_id INTEGER REFERENCES excerpt ON DELETE CASCADE, frequency INTEGER,
- PRIMARY KEY(term,excerpt_id)) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS posting_excerpt ON posting(excerpt_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS report_text USING fts5(
+ quote, content='excerpt', content_rowid='id', tokenize='ascii');
+CREATE TRIGGER IF NOT EXISTS excerpt_insert AFTER INSERT ON excerpt BEGIN
+ INSERT INTO report_text(rowid,quote) VALUES (new.id,new.quote);
+END;
+CREATE TRIGGER IF NOT EXISTS excerpt_delete AFTER DELETE ON excerpt BEGIN
+ INSERT INTO report_text(report_text,rowid,quote) VALUES ('delete',old.id,old.quote);
+END;
 CREATE TABLE IF NOT EXISTS graph_state(
  id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL, snapshot TEXT);
 INSERT OR IGNORE INTO graph_state VALUES(1,0,NULL);
@@ -48,7 +52,14 @@ def tokens(text):
 
 def init(db):
     db.execute("PRAGMA journal_mode=WAL")
+    existed = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='report_text'"
+    ).fetchone()
     db.executescript(SCHEMA)
+    if not existed:
+        with db:
+            db.execute("INSERT INTO report_text(report_text) VALUES ('rebuild')")
+            db.execute("DROP TABLE IF EXISTS posting")
 
 
 def put(db, row, origin="sec"):
@@ -91,16 +102,10 @@ def put(db, row, origin="sec"):
             (rid, link["other"], link["kind"], link["name"], link["quote"]),
         )
         quotes[link["quote"]] = None
-    for quote in quotes:
-        counts = Counter(tokens(quote))
-        eid = db.execute(
-            "INSERT INTO excerpt(report_id,quote,length) VALUES(?,?,?)",
-            (rid, quote, sum(counts.values())),
-        ).lastrowid
-        db.executemany(
-            "INSERT INTO posting VALUES(?,?,?)",
-            ((term, eid, freq) for term, freq in counts.items()),
-        )
+    db.executemany(
+        "INSERT INTO excerpt(report_id,quote) VALUES(?,?)",
+        ((rid, quote) for quote in quotes),
+    )
     db.execute("UPDATE graph_state SET version=version+1")
     return True
 
@@ -175,55 +180,37 @@ class Graph:
             )
             adjacency[a].append((b, edge))
             adjacency[b].append((a, edge))
-        count, total = 0, 0
-        for r in db.execute(
-            "SELECT report_id, count(*),sum(length) FROM excerpt GROUP BY report_id"
-        ):
-            if r[0] in active:
-                count += r[1]
-                total += r[2]
-        return active, adjacency, count, total / max(count, 1)
+        count = sum(
+            r[1]
+            for r in db.execute(
+                "SELECT report_id,count(*) FROM excerpt GROUP BY report_id"
+            )
+            if r[0] in active
+        )
+        return active, adjacency, count
 
     def seeds(self, db, query, view):
-        active, _, count, avg = view
+        active, _, count = view
         identity = self.identities.get(query.casefold())
         if identity:
             return {t: None for t in sorted(identity)}
         terms = list(dict.fromkeys(tokens(query)))[:16]
         if not terms or not count:
             return {}
-        scores = Counter()
-        matched = Counter()
-        excerpts = {}
-        for term in terms:
-            hits = [
-                r
-                for r in db.execute(
-                    """
-                SELECT e.*,p.frequency FROM posting p JOIN excerpt e ON e.id=p.excerpt_id
-                WHERE p.term=?""",
-                    (term,),
-                )
-                if r["report_id"] in active
-            ]
-            if not hits:
-                return {}
-            idf = math.log(1 + (count - len(hits) + 0.5) / (len(hits) + 0.5))
-            for r in hits:
-                freq = r["frequency"]
-                eid = r["id"]
-                scores[eid] += (
-                    idf * freq * 2.2 / (freq + 1.2 * (0.25 + 0.75 * r["length"] / avg))
-                )
-                matched[eid] += 1
-                excerpts[eid] = r
+        expression = " AND ".join(f'"{term}"' for term in terms)
         seeds = {}
-        for eid in sorted(scores, key=lambda i: (-scores[i], i)):
-            if matched[eid] != len(terms):
-                continue
-            r = excerpts[eid]
-            f = active[r["report_id"]]
-            seeds.setdefault(f["ticker"], dict(f, quote=r["quote"]))
+        for row in db.execute(
+            """
+            SELECT e.report_id,e.quote
+            FROM report_text JOIN excerpt e ON e.id=report_text.rowid
+            WHERE report_text MATCH ?
+            ORDER BY instr(lower(e.quote), ?) = 0, bm25(report_text), e.id
+            """,
+            (expression, " ".join(terms)),
+        ):
+            report = active.get(row["report_id"])
+            if report:
+                seeds.setdefault(report["ticker"], dict(report, quote=row["quote"]))
         return seeds
 
     def search(self, query, hops=3, as_of="9999-12-31", direction="any", minimum=1):
@@ -235,7 +222,7 @@ class Graph:
             seeds = self.seeds(db, query, view)
         finally:
             db.close()
-        active, adjacency, count, _ = view
+        active, adjacency, count = view
         # Keep a bounded beam per depth. Never revisit a node in the same path.
         frontier = [
             (1 / (1 + i * 0.1), (t,), []) for i, t in enumerate(seeds) if t in adjacency
