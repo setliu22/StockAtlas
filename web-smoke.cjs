@@ -19,6 +19,16 @@ const assert = require('node:assert/strict');
     const click = (s) => p.locator(s).first().click();
     const see = (s) => p.locator(s).first().waitFor({ state: 'visible' });
     const action = (a) => click('[data-action="' + a + '"]');
+    async function checkChart(scope, ticker, symbol) {
+      const frame = p.locator(`${scope} iframe[title="${ticker} stock price chart"]`);
+      await frame.waitFor();
+      const url = new URL(await frame.getAttribute('src'));
+      assert.equal(url.origin, 'https://www.tradingview-widget.com');
+      const options = JSON.parse(decodeURIComponent(url.hash.slice(1)));
+      assert.equal(options.colorTheme, 'dark');
+      assert.deepEqual(options.symbols, [[symbol + '|1D']]);
+      assert.ok(await frame.evaluate((el) => el.getBoundingClientRect().right <= innerWidth));
+    }
     const base = process.env.ATLAS_URL || 'http://127.0.0.1:8765';
     await p.goto(base);
     await see('#homeTitle');
@@ -32,6 +42,7 @@ const assert = require('node:assert/strict');
     await click('#matches [data-hit="0"]');
 
     await see('#detail [data-save=NVDA]');
+    await checkChart('#detail', 'NVDA', 'NASDAQ:NVDA');
     await click('[data-why=AMD]');
     await see('.signals');
     await see('.pair .citation');
@@ -55,14 +66,7 @@ const assert = require('node:assert/strict');
     await see('#directory [data-company=NVDA]');
     assert.equal(await p.locator('.priceGrid iframe').count(), 0);
     await action('showCharts');
-    const frame = p.locator('.priceCard iframe[title^="NVDA"]');
-    await frame.waitFor();
-    const src = new URL(await frame.getAttribute('src'));
-    assert.equal(src.origin, 'https://www.tradingview-widget.com');
-    assert.equal(JSON.parse(decodeURIComponent(src.hash.slice(1))).colorTheme, 'dark');
-    assert.deepEqual(JSON.parse(decodeURIComponent(src.hash.slice(1))).symbols, [
-      ['NASDAQ:NVDA|1D'],
-    ]);
+    await checkChart('.priceCard', 'NVDA', 'NASDAQ:NVDA');
     await action('showList');
     await click('#directory [data-company=NVDA]');
     await action('pick');
@@ -233,6 +237,7 @@ const assert = require('node:assert/strict');
     await p.goto(base + '/?company=NVDA');
     await click('.company[data-company=AMD]');
     await see('#detail [data-save=AMD]');
+    await checkChart('#detail', 'AMD', 'NASDAQ:AMD');
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
     await click('.graphlink');
     assert.equal(await scheme(), 'dark');
@@ -274,6 +279,7 @@ const assert = require('node:assert/strict');
     await p.fill('#q', 'XEL');
     await click('#results button');
     await see('#panel h2:has-text("XEL")');
+    await checkChart('#panel', 'XEL', 'NASDAQ:XEL');
     await click('#fit');
     await click('#in');
     await see('#reset:has-text("140%")');

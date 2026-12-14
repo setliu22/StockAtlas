@@ -361,6 +361,7 @@ function renderDetail({ company: c, evidence }) {
     <div class="actions">${btn('pick', icon('GitCompareArrows', 16) + 'Compare', 'primary')}
     <a class="outline" href="/network?company=${t}&amp;from=${t}">${icon('Network', 16)}View graph</a></div>
     <button class="traceLaunch" data-mode="relationships" data-query="${t}">${icon('Route', 16)}Trace business links${icon('ChevronRight', 15)}</button>
+    ${market.priceChart(c, true)}
     <div class="bio"><dl>${facts
       .filter((x) => x[1])
       .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
@@ -428,26 +429,9 @@ function resultRow(r, index, research) {
   ${savedButton(t)}</div>`;
 }
 function priceCard(c) {
-  const symbol = market.symbol(c);
-  const options = {
-    symbols: [[symbol + '|1D']],
-    autosize: true,
-    colorTheme: 'dark',
-    chartType: 'area',
-    hideSymbolLogo: true,
-    lineWidth: 2,
-    dateRanges: ['1d|1', '1m|30', '3m|60', '12m|1D', '60m|1W', 'all|1M'],
-    utm_source: location.hostname,
-    utm_medium: 'widget',
-    utm_campaign: 'symbol-overview',
-  };
-  const src =
-    'https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=en#' +
-    encodeURIComponent(JSON.stringify(options));
   return `<article class="priceCard">
     <div class="chartHeader"><button class="company" data-company="${c.ticker}" title="Research ${esc(c.name)}">${identity(c.ticker)}</button>${savedButton(c.ticker)}</div>
-    <iframe loading="lazy" referrerpolicy="origin" title="${c.ticker} stock price chart" src="${esc(src)}"></iframe>
-    <a class="source" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}" target="_blank" rel="noopener noreferrer">Open ${c.ticker} on TradingView ${icon('ArrowUpRight', 14)}</a>
+    ${market.priceChart(c)}
   </article>`;
 }
 function directory() {

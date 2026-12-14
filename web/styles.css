@@ -1584,20 +1584,8 @@ dialog button[data-company] {
   gap: 10px;
   border-bottom: 1px solid var(--line);
 }
-.priceCard iframe {
-  display: block;
-  border: 0;
-  width: 100%;
-  height: 310px;
-}
 .priceCard:only-child iframe {
   height: clamp(330px, 53vh, 560px);
-}
-.priceCard .source {
-  justify-content: center;
-  width: 100%;
-  padding: 12px;
-  border-top: 1px solid var(--line);
 }
 
 #homeIntro,

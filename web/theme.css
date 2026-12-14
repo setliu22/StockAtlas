@@ -28,3 +28,34 @@
   --shadow: 0 2px 6px #02071255;
   --popover-shadow: 0 10px 30px #02071288;
 }
+
+
+.price-chart {
+  min-width: 0;
+}
+.price-chart iframe {
+  display: block;
+  width: 100%;
+  height: 310px;
+  border: 0;
+  background: var(--surface);
+}
+.price-chart-compact {
+  margin-block: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.price-chart-compact iframe {
+  height: 222px;
+}
+.price-chart .price-chart-source {
+  display: block;
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--blue);
+  font-size: 12px;
+  text-align: center;
+}

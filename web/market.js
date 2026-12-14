@@ -20,6 +20,35 @@ const market = (() => {
     const venue = venues[company.exchange];
     return (venue ? venue + ':' : '') + company.ticker;
   }
+  function priceChart(company, compact = false) {
+    const ticker = company.ticker.replace(
+      /[&"<>]/g,
+      (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c],
+    );
+    const marketSymbol = symbol(company);
+    const options = {
+      symbols: [[marketSymbol + '|1D']],
+      autosize: true,
+      colorTheme: 'dark',
+      chartType: 'area',
+      hideSymbolLogo: true,
+      lineWidth: 2,
+      dateRanges: compact
+        ? ['1m|30', '3m|60', '12m|1D', 'all|1M']
+        : ['1d|1', '1m|30', '3m|60', '12m|1D', '60m|1W', 'all|1M'],
+      utm_source: location.hostname,
+      utm_medium: 'widget',
+      utm_campaign: 'symbol-overview',
+    };
+    const src =
+      'https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=en#' +
+      encodeURIComponent(JSON.stringify(options));
+    return `<div class="price-chart${compact ? ' price-chart-compact' : ''}">
+      <iframe loading="lazy" referrerpolicy="origin" title="${ticker} stock price chart" src="${src}"></iframe>
+      <a class="price-chart-source" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(marketSymbol)}" target="_blank" rel="noopener noreferrer">Open ${ticker} on TradingView ↗</a>
+    </div>`;
+  }
+
   function storedList(key) {
     try {
       const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -49,6 +78,6 @@ const market = (() => {
     return [...saved];
   }
 
-  return { micro, matches, symbol, storedList, bookmarks };
+  return { micro, matches, symbol, priceChart, storedList, bookmarks };
 })();
 if (typeof module !== 'undefined') module.exports = market;

@@ -507,7 +507,9 @@
         '<p>' +
         esc(c.name) +
         '</p><div class="node-actions"><button id="bookmark" class="highlight-action"></button>' +
-        '<button id="fadeCompany" class="highlight-action"></button></div><dl>' +
+        '<button id="fadeCompany" class="highlight-action"></button></div>' +
+        market.priceChart(c, true) +
+        '<dl>' +
         stats
           .filter((r) => r[1])
           .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
