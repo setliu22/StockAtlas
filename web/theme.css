@@ -1,0 +1,30 @@
+@font-face {
+  font-family: Inter;
+  src: url(inter.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  font: 14px Inter, system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  --bg: #080f1d;
+  --header: #0c1525;
+  --surface: #111c2e;
+  --raised: #172438;
+  --hover: #1c2c46;
+  --line: #28364b;
+  --control-border: #3c4d67;
+  --muted: #a3b2cb;
+  --text: #eef4ff;
+  --blue: #9ab8ff;
+  --selected: #213758;
+  --primary: #365bc0;
+  --primary-hover: #4269d3;
+  --success: #83e4c7;
+  --success-bg: #153b38;
+  --shadow: 0 2px 6px #02071255;
+  --popover-shadow: 0 10px 30px #02071288;
+}

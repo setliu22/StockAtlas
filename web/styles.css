@@ -1,25 +1,9 @@
-@font-face {
-  font-family: Inter;
-  src: url(inter.woff2) format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-:root {
-  font:
-    14px Inter,
-    system-ui,
-    sans-serif;
-  color: #192436;
-  --line: #e2e7ef;
-  --blue: #285cee;
-  --muted: #647287;
-  --shadow: 0 2px 5px #192e5209, 0 1px 2px #192e5207;
-}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
+  background: var(--bg);
 }
 button,
 input,
@@ -102,10 +86,10 @@ header {
   border-bottom: 1px solid var(--line);
   gap: clamp(30px, 4vw, 76px);
   padding: 0 28px;
-  background: white;
+  background: var(--header);
 }
 .brand {
-  color: #131e32;
+  color: var(--text);
   font-size: 23px;
   font-weight: 745;
   letter-spacing: -1.1px;
@@ -125,7 +109,7 @@ nav button,
 .tabs button,
 .tools button {
   height: 100%;
-  color: #59677b;
+  color: var(--muted);
   position: relative;
   font-size: 14px;
 }
@@ -151,7 +135,7 @@ nav .active:after,
 }
 .tools button {
   font-size: 13px;
-  color: #44516a;
+  color: var(--muted);
   height: 34px;
 }
 .tools button:hover {
@@ -167,7 +151,7 @@ nav .active:after,
 }
 #pickCount,
 #savedCount {
-  background: #eaf0ff;
+  background: var(--selected);
   color: var(--blue);
   padding: 2px 6px;
   font-size: 11px;
@@ -184,13 +168,13 @@ main {
   gap: 4px;
 }
 .query:focus-within {
-  border-color: #86a6f8;
-  box-shadow: 0 0 0 3px #2c60ff10;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #9ab8ff30;
 }
 .query label {
   width: 100%;
   gap: 10px;
-  color: #75839a;
+  color: var(--muted);
 }
 input {
   min-width: 0;
@@ -198,15 +182,15 @@ input {
   border: none;
   background: none;
   outline: 0;
-  color: #18233b;
+  color: var(--text);
 }
 input::placeholder {
-  color: #768399;
+  color: var(--muted);
 }
 kbd {
   border: 1px solid var(--line);
-  color: #8390a4;
-  background: #f9fafc;
+  color: var(--muted);
+  background: var(--raised);
   padding: 2px 6px;
   border-radius: 5px;
   font: 12px Inter;
@@ -219,7 +203,7 @@ kbd {
 .bookmark.on,
 .modes .on {
   color: var(--blue);
-  background: #edf3ff;
+  background: var(--selected);
 }
 .logo {
   width: 36px;
@@ -227,12 +211,15 @@ kbd {
   flex: none;
   display: grid;
   place-items: center;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
   font-size: 12px;
   font-weight: 700;
-  color: #355580;
+  color: var(--blue);
+}
+.logo:has(img) {
+  background: #edf2fb;
 }
 .logo img {
   display: block;
@@ -249,11 +236,11 @@ kbd {
   border-left: 1px solid var(--line);
   overflow-y: auto;
   scrollbar-width: thin;
-  background: white;
+  background: var(--surface);
   z-index: 1;
   --pad: 24px;
   padding: 26px var(--pad);
-  scrollbar-color: #dce4ee transparent;
+  scrollbar-color: var(--control-border) transparent;
 }
 .profile,
 .row,
@@ -300,7 +287,7 @@ kbd {
 .bookmark {
   width: 35px;
   height: 35px;
-  color: #53617a;
+  color: var(--muted);
   border-radius: 8px;
   flex: none;
 }
@@ -309,7 +296,7 @@ kbd {
   align-self: flex-start;
 }
 .bookmark.on svg {
-  fill: #d7e4ff;
+  fill: var(--selected);
 }
 .actions {
   gap: 10px;
@@ -329,16 +316,16 @@ select {
 }
 .outline,
 select {
-  background: white;
-  border: 1px solid #d7dee9;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
   box-shadow: var(--shadow);
 }
 .primary {
-  background: var(--blue);
+  background: var(--primary);
   color: white;
 }
 .primary:hover {
-  background: #1c49c9;
+  background: var(--primary-hover);
   color: white;
 }
 h3 {
@@ -375,14 +362,14 @@ h3 {
   margin-bottom: 7px;
 }
 .kind {
-  color: #65758c;
+  color: var(--muted);
   font-size: 12px;
 }
 .citation blockquote {
   margin: 10px 0;
   padding-left: 12px;
-  border-left: 2px solid #b8ccff;
-  color: #414e63;
+  border-left: 2px solid var(--control-border);
+  color: var(--muted);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -402,7 +389,7 @@ h3 + .citation {
 .pop {
   position: absolute;
   z-index: 10;
-  box-shadow: 0 10px 30px #1e314517;
+  box-shadow: var(--popover-shadow);
   top: 52px;
   max-height: 70dvh;
   overflow: auto;
@@ -447,7 +434,7 @@ h3 + .citation {
 .row:hover,
 .suggest:hover,
 .topicrow:hover {
-  background: #f7f9fc;
+  background: var(--bg);
 }
 #filters {
   left: min(38%, 365px);
@@ -497,23 +484,24 @@ h2 {
   letter-spacing: -0.5px;
 }
 dialog {
-  border: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
   color: inherit;
   padding: 0;
   border-radius: 16px;
   width: min(670px, 94vw);
-  box-shadow: 0 22px 65px #111d3630;
+  box-shadow: 0 22px 65px #020712aa;
   max-height: 86dvh;
 }
 dialog::backdrop {
-  background: #15213860;
+  background: #020712a6;
   backdrop-filter: blur(3px);
 }
 .modalHead {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: white;
+  background: var(--surface);
   justify-content: space-between;
   padding: 0 24px;
   border-bottom: 1px solid var(--line);
@@ -531,7 +519,7 @@ dialog::backdrop {
 .modalBody p,
 #matches p {
   font-size: 13px;
-  color: #596780;
+  color: var(--muted);
   line-height: 1.6;
 }
 .modalBody select {
@@ -592,7 +580,7 @@ th button {
   transform: translateX(-50%);
   color: white;
   z-index: 20;
-  background: #192841;
+  background: var(--raised);
   padding: 12px 20px;
   font-size: 13px;
   border-radius: 9px;
@@ -605,7 +593,7 @@ th button {
   filter: brightness(0) saturate(100%) invert(32%) sepia(93%) saturate(1872%) hue-rotate(196deg);
 }
 nav a {
-  color: #59677b;
+  color: var(--muted);
   gap: 8px;
   font-weight: 550;
 }
@@ -616,7 +604,7 @@ nav a:hover {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  background: #f7f9fc;
+  background: var(--bg);
   scrollbar-width: thin;
   padding: 0 clamp(22px, 3vw, 58px) 40px;
 }
@@ -631,13 +619,13 @@ nav a:hover {
   position: sticky;
   top: 0;
   padding: 23px 0 17px;
-  background: #f7f9fc;
+  background: var(--bg);
 }
 .query,
 .filter,
 .pop {
-  background: white;
-  border: 1px solid #dae1eb;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
@@ -659,10 +647,10 @@ nav a:hover {
   left: auto;
   right: 0;
   top: 74px;
-  box-shadow: 0 10px 30px #192e5217;
+  box-shadow: var(--popover-shadow);
 }
 #results {
-  box-shadow: 0 10px 30px #192e5217;
+  box-shadow: var(--popover-shadow);
 }
 .row > small,
 .hint,
@@ -727,12 +715,12 @@ summary {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #dbe2ed;
-  color: #455670;
+  border: 1px solid var(--control-border);
+  color: var(--muted);
   border-radius: 8px;
   font-weight: 540;
   padding: 8px 11px;
-  background: white;
+  background: var(--surface);
   cursor: pointer;
   min-height: 36px;
 }
@@ -750,22 +738,22 @@ summary {
 }
 .criterion small {
   font-size: 12px;
-  color: #66758a;
+  color: var(--muted);
 }
 .criterion:has(:checked),
 .tag {
-  border-color: #b6caff;
-  background: #eaf0ff;
-  color: #204fce;
+  border-color: var(--control-border);
+  background: var(--selected);
+  color: var(--blue);
 }
 .criterion:hover,
 .tag:hover {
-  border-color: #94aff8;
+  border-color: var(--blue);
 }
 .criterion:has(:disabled) {
   cursor: default;
-  background: #f5f7fb;
-  color: #738097;
+  background: var(--raised);
+  color: var(--muted);
   border-color: var(--line);
 }
 .listTotal {
@@ -773,11 +761,11 @@ summary {
   gap: 12px;
   align-items: center;
   margin-left: auto;
-  color: #647287;
+  color: var(--muted);
   font-size: 12px;
 }
 .listTotal b {
-  color: #253857;
+  color: var(--text);
   font-weight: 650;
 }
 .listTotal button {
@@ -812,7 +800,7 @@ summary {
   }
 }
 .list {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   border-radius: 14px;
@@ -829,10 +817,10 @@ summary {
   font-variant-numeric: tabular-nums;
 }
 .entry + .entry {
-  border-top: 1px solid #e9edf4;
+  border-top: 1px solid var(--line);
 }
 .entry:hover {
-  background: #f8faff;
+  background: var(--hover);
 }
 .listing .entry {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.25fr) 0.6fr 0.5fr 35px;
@@ -846,13 +834,13 @@ summary {
 .labels:hover {
   min-height: 41px;
   font-size: 12px;
-  color: #66758a;
-  background: #fbfcfe;
+  color: var(--muted);
+  background: var(--raised);
   font-weight: 550;
 }
 .labels > span:first-child,
 .place {
-  color: #8390a4;
+  color: var(--muted);
   text-align: center;
 }
 .listing .labels > span:first-child {
@@ -867,7 +855,7 @@ summary {
   align-self: stretch;
 }
 .why svg {
-  color: #95a2b6;
+  color: var(--muted);
 }
 .why:hover svg {
   color: var(--blue);
@@ -876,7 +864,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #234dd0;
+  color: var(--blue);
   font-weight: 690;
   font-size: 15px;
 }
@@ -888,11 +876,11 @@ summary {
 }
 .track {
   flex: 1;
-  background: #eaf0fc;
+  background: var(--raised);
   max-width: 130px;
 }
 .track i {
-  background: #396af6;
+  background: var(--primary);
 }
 .reason {
   display: grid;
@@ -911,7 +899,7 @@ summary {
 .pages {
   margin-top: 18px;
   font-size: 13px;
-  color: #59677b;
+  color: var(--muted);
 }
 .pages span {
   margin-right: auto;
@@ -943,7 +931,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  color: #2d4265;
+  color: var(--muted);
 }
 .actions a:hover {
   text-decoration: none;
@@ -951,7 +939,7 @@ button:disabled {
 }
 .outline:hover,
 .bookmark:hover {
-  background: #f3f7ff;
+  background: var(--hover);
 }
 .bio {
   border-bottom: 1px solid var(--line);
@@ -989,13 +977,13 @@ dd {
 .topicrow {
   height: auto;
   min-height: 48px;
-  border-bottom: 1px solid #edf0f6;
+  border-bottom: 1px solid var(--line);
 }
 .topicrow small {
   margin-left: auto;
 }
 .topicrow > svg {
-  color: #8593a8;
+  color: var(--muted);
 }
 .tile {
   width: 28px;
@@ -1004,17 +992,17 @@ dd {
   display: grid;
   place-items: center;
   flex: none;
-  color: #596fad;
-  background: #eff4fc;
+  color: var(--blue);
+  background: var(--raised);
 }
 .verified {
-  color: #087966;
-  background: #e4f7f1;
+  color: var(--success);
+  background: var(--success-bg);
 }
 .picker {
   border-radius: 8px;
-  background: white;
-  border: 1px solid #ccd6e4;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
   padding: 0 10px;
   height: 40px;
   font-size: 13px;
@@ -1033,8 +1021,8 @@ dd {
 .signals div {
   flex: 1;
   padding: 14px;
-  background: #f0f5ff;
-  color: #475979;
+  background: var(--selected);
+  color: var(--muted);
   border-radius: 10px;
   font-size: 12px;
 }
@@ -1042,7 +1030,7 @@ dd {
   display: block;
   font-size: 23px;
   margin-top: 8px;
-  color: #204fce;
+  color: var(--blue);
 }
 .signals small {
   font-size: 13px;
@@ -1053,7 +1041,7 @@ dd {
   min-width: 0;
 }
 .pair section {
-  background: #f7f9fc;
+  background: var(--bg);
   border-radius: 10px;
   padding: 14px;
 }
@@ -1184,7 +1172,7 @@ dialog button[data-company] {
     height: auto;
     display: flex;
     flex-direction: column;
-    background: #f7f9fc;
+    background: var(--bg);
   }
   #workspace {
     display: contents;
@@ -1438,7 +1426,7 @@ dialog button[data-company] {
 .searchHelp {
   font-size: 12px;
   line-height: 1.55;
-  color: #53657d;
+  color: var(--muted);
   margin: 12px 4px 2px;
 }
 .modes {
@@ -1496,7 +1484,7 @@ dialog button[data-company] {
 }
 .traceFilters label {
   display: block;
-  color: #53657d;
+  color: var(--muted);
   font-size: 12px;
 }
 .traceFilters select,
@@ -1506,10 +1494,10 @@ dialog button[data-company] {
   height: 34px;
   padding: 4px;
   margin: 5px 0 0;
-  border: 1px solid #dae1eb;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
-  color: #192436;
-  background: white;
+  color: var(--text);
+  background: var(--surface);
   font-size: 12px;
 }
 .traceFilters input:focus-visible {
@@ -1527,7 +1515,7 @@ dialog button[data-company] {
   padding: 6px 9px;
   border-radius: 6px;
   color: var(--blue);
-  background: #edf3ff;
+  background: var(--selected);
 }
 .traceRow > small {
   line-height: 1.5;
@@ -1563,7 +1551,7 @@ dialog button[data-company] {
 .priceControls > div {
   border-radius: 10px;
   padding: 3px;
-  background: #e8edf6;
+  background: var(--raised);
 }
 .priceControls button {
   padding: 8px 13px;
@@ -1573,7 +1561,7 @@ dialog button[data-company] {
   font-weight: 580;
 }
 .priceControls button[aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   color: var(--blue);
   box-shadow: var(--shadow);
 }
@@ -1583,7 +1571,7 @@ dialog button[data-company] {
   gap: 18px;
 }
 .priceCard {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   border-radius: 14px;

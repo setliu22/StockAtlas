@@ -22,6 +22,11 @@ const assert = require('node:assert/strict');
     const base = process.env.ATLAS_URL || 'http://127.0.0.1:8765';
     await p.goto(base);
     await see('#homeTitle');
+    const scheme = () => p.locator('html').evaluate((el) => getComputedStyle(el).colorScheme);
+    const headerColor = () =>
+      p.locator('header').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const homeHeader = await headerColor();
+    assert.equal(await scheme(), 'dark');
     assert.equal(new URL(p.url()).searchParams.has('company'), false);
     await p.fill('#q', 'NVDA');
     await click('#matches [data-hit="0"]');
@@ -54,6 +59,7 @@ const assert = require('node:assert/strict');
     await frame.waitFor();
     const src = new URL(await frame.getAttribute('src'));
     assert.equal(src.origin, 'https://www.tradingview-widget.com');
+    assert.equal(JSON.parse(decodeURIComponent(src.hash.slice(1))).colorTheme, 'dark');
     assert.deepEqual(JSON.parse(decodeURIComponent(src.hash.slice(1))).symbols, [
       ['NASDAQ:NVDA|1D'],
     ]);
@@ -229,6 +235,8 @@ const assert = require('node:assert/strict');
     await see('#detail [data-save=AMD]');
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
     await click('.graphlink');
+    assert.equal(await scheme(), 'dark');
+    assert.equal(await headerColor(), homeHeader);
     const graphCount = async (n) => see('#total:has-text("' + n + ' companies")');
     await graphCount(total);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);

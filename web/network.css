@@ -1,23 +1,5 @@
-@font-face {
-  font-family: Inter;
-  src: url(inter.woff2) format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
 :root {
-  color-scheme: dark;
-  --bg: #080f1d;
-  --surface: #111c2e;
-  --border: #28364b;
-  --muted: #98a9c2;
-  --text: #eef4ff;
-  --blue: #86aaff;
-  font:
-    14px Inter,
-    system-ui,
-    sans-serif;
-  color: var(--text);
-  background: var(--bg);
+  --border: var(--line);
 }
 * {
   box-sizing: border-box;
@@ -90,10 +72,10 @@ svg {
 header {
   height: 66px;
   flex: none;
-  border-bottom: 1px solid #1c2a3c;
+  border-bottom: 1px solid var(--line);
   padding: 0 26px;
   gap: clamp(24px, 4vw, 72px);
-  background: #0c1525;
+  background: var(--header);
 }
 .brand {
   font-size: 23px;

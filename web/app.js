@@ -429,7 +429,7 @@ function priceCard(c) {
   const options = {
     symbols: [[symbol + '|1D']],
     autosize: true,
-    colorTheme: 'light',
+    colorTheme: 'dark',
     chartType: 'area',
     hideSymbolLogo: true,
     lineWidth: 2,
