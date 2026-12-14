@@ -335,6 +335,50 @@ const assert = require('node:assert/strict');
     await graphCount('0');
     await p.selectOption('#size', '');
     await see('#total:has-text("1 company")');
+    // With only AAME visible, inspect the canvas draw calls and hover the faded dot.
+    await p.fill('#q', 'AAME');
+    await click('#results button');
+    await see('#panel h2:has-text("AAME")');
+    await p.evaluate(() => {
+      const canvas = document.querySelector('#graph');
+      const ctx = canvas.getContext('2d');
+      const arc = ctx.arc.bind(ctx);
+      const fillText = ctx.fillText.bind(ctx);
+      const fillRect = ctx.fillRect.bind(ctx);
+      window.fadedGraphDot = null;
+      window.visibleTickerLabels = [];
+      ctx.arc = (x, y, ...args) => {
+        if (Math.abs(ctx.globalAlpha - 0.15) < 0.01) {
+          const point = new DOMPoint(x, y).matrixTransform(ctx.getTransform());
+          const rect = canvas.getBoundingClientRect();
+          window.fadedGraphDot = {
+            x: rect.left + (point.x * rect.width) / canvas.width,
+            y: rect.top + (point.y * rect.height) / canvas.height,
+          };
+        }
+        return arc(x, y, ...args);
+      };
+      ctx.fillRect = (...args) => {
+        window.visibleTickerLabels = [];
+        return fillRect(...args);
+      };
+      ctx.fillText = (text, ...args) => {
+        window.visibleTickerLabels.push(text);
+        return fillText(text, ...args);
+      };
+    });
+    await click('#fadeCompany');
+    await p.waitForFunction(() => window.fadedGraphDot !== null);
+    assert.equal(await p.getAttribute('#fadeCompany', 'aria-pressed'), 'true');
+    assert.equal(await p.evaluate(() => window.visibleTickerLabels.includes('AAME')), false);
+    const fadedDot = await p.evaluate(() => window.fadedGraphDot);
+    await p.mouse.move(fadedDot.x, fadedDot.y);
+    await p.waitForFunction(() => window.visibleTickerLabels.includes('AAME'));
+    await p.reload();
+    await see('#fadeCompany[aria-pressed="true"]');
+    await click('#fadeCompany');
+    assert.equal(await p.getAttribute('#fadeCompany', 'aria-pressed'), 'false');
+
     await p.setViewportSize({ width: 320, height: 750 });
     assert.ok(
       await p.locator('#scope').evaluate((el) => el.getBoundingClientRect().right <= innerWidth),

@@ -813,11 +813,16 @@ body.full header {
   }
 }
 
+.node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
 .highlight-action {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-top: 10px;
   padding: 7px 10px;
   border: 1px solid var(--control-border);
   border-radius: 8px;
@@ -825,7 +830,7 @@ body.full header {
 .highlight-action:hover {
   background: var(--hover);
 }
-.highlight-action[aria-pressed='true'] {
+#highlightCompany[aria-pressed='true'] {
   border-color: #a8843c;
   color: #ffda6a;
   background: #342b19;

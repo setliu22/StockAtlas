@@ -42,6 +42,8 @@
   const highlightKey = 'atlas-graph-highlights';
   const highlightColor = '#ffda6a';
   const highlighted = new Set(storedList(highlightKey));
+  const fadeKey = 'atlas-graph-faded';
+  const faded = new Set(storedList(fadeKey));
   highlightsOnly.checked = params.get('highlighted') === '1';
   size.value = ['micro', 'exclude'].includes(params.get('cap')) ? params.get('cap') : '';
   let requireExcerpts = params.get('show') === 'filings';
@@ -174,7 +176,8 @@
     const marks = highlighted.size ? nodes.filter((n) => highlighted.has(n.company.cik)) : [];
     const { s, x, y } = v,
       z = s / v.base;
-    const focus = exporting ? null : hover || selected;
+    const subdued = (n) => faded.has(n?.company?.cik) && (exporting || n !== hover);
+    const focus = exporting ? null : hover || (subdued(selected) ? null : selected);
     const occupied = [],
       out = [];
     const pos = (n) => point(n, v);
@@ -255,7 +258,7 @@
       const [px, py] = pos(n);
       if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
       const r = Math.max(0.92 / s, Math.min(n.r, 12 / s));
-      ctx.globalAlpha = close && !close.has(n) ? 0.19 : 0.94;
+      ctx.globalAlpha = subdued(n) ? 0.15 : close && !close.has(n) ? 0.19 : 0.94;
       ctx.fillStyle = n.color;
       ctx.beginPath();
       circle(n, r);
@@ -267,6 +270,7 @@
       }
     }
     for (const n of marks) {
+      if (subdued(n)) continue;
       const [px, py] = pos(n);
       if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
       const radius = Math.max(3, Math.min(n.r * s, 12));
@@ -280,6 +284,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     function label(n, text, size, primary = false, dy = 0) {
+      if (subdued(n)) return;
       const [cx, cy] = pos(n);
       if (cx < 0 || cx > W || cy < 0 || cy > H) return;
       ctx.font = (primary ? '620 ' : '550 ') + size + 'px Inter, sans-serif';
@@ -471,6 +476,24 @@
     button.title = active ? 'Remove highlight' : 'Mark this company on the graph';
     button.innerHTML = icon('Target', 16) + (active ? 'Highlighted' : 'Highlight on graph');
   }
+  function fadeButton(button, cik) {
+    const active = faded.has(cik);
+    button.setAttribute('aria-pressed', String(active));
+    button.innerHTML = icon('Eye', 16) + (active ? 'Restore visibility' : 'Fade on graph');
+  }
+  function toggleMark(marks, key, cik, button) {
+    const next = new Set(marks);
+    if (!next.delete(cik)) next.add(cik);
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+    } catch {
+      button.textContent = 'Couldn’t save in this browser';
+      return false;
+    }
+    if (next.has(cik)) marks.add(cik);
+    else marks.delete(cik);
+    return true;
+  }
   function select(n) {
     if (!n) return;
     selected = n;
@@ -503,7 +526,8 @@
         head +
         '<p>' +
         esc(c.name) +
-        '</p><button id="highlightCompany" class="highlight-action"></button><dl>' +
+        '</p><div class="node-actions"><button id="highlightCompany" class="highlight-action"></button>' +
+        '<button id="fadeCompany" class="highlight-action"></button></div><dl>' +
         stats
           .filter((r) => r[1])
           .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
@@ -539,6 +563,7 @@
           : 'StockAtlas has no filing text for this company. Use the SEC filings link above to look for reports.') +
         '</p></div>';
       highlightButton($('highlightCompany'), c.cik);
+      fadeButton($('fadeCompany'), c.cik);
       if (c.topics.length) citations(c);
     } else {
       panel.innerHTML =
@@ -612,18 +637,16 @@
   panel.onclick = (e) => {
     const el = e.target.closest('button');
     if (!el) return;
+    if (el.id === 'fadeCompany') {
+      const { cik } = selected.company;
+      if (!toggleMark(faded, fadeKey, cik, el)) return;
+      fadeButton(el, cik);
+      redraw();
+      return;
+    }
     if (el.id === 'highlightCompany') {
       const { cik } = selected.company;
-      const active = highlighted.has(cik);
-      try {
-        const next = active ? [...highlighted].filter((id) => id !== cik) : [...highlighted, cik];
-        localStorage.setItem(highlightKey, JSON.stringify(next));
-      } catch {
-        el.textContent = 'Couldn’t save highlight in this browser';
-        return;
-      }
-      if (active) highlighted.delete(cik);
-      else highlighted.add(cik);
+      if (!toggleMark(highlighted, highlightKey, cik, el)) return;
       if (highlightsOnly.checked) {
         refresh();
         highlightsOnly.focus();
