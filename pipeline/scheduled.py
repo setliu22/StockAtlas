@@ -39,13 +39,13 @@ def candidates(companies, client, today):
     return list(dict.fromkeys([*sorted(found), *weekly]))
 
 
-def publish(url, companies, ciks, client):
+def publish(url, ciks, client):
     with durable.connect(url) as pg:
         known = {r[0] for r in pg.execute("SELECT accession FROM stockatlas.filings")}
     batch = []
     counts = Counter()
     for checked, (status, report) in enumerate(
-        fetch_reports(companies, ciks, known, client), 1
+        fetch_reports(ciks, known, client), 1
     ):
         counts[status] += 1
         if report:
@@ -74,7 +74,7 @@ if __name__ == "__main__":
         ciks = [by_ticker[t] for t in tickers]
     else:
         ciks = candidates(rows, client, datetime.now(timezone.utc).date())
-    result = publish(url, rows, ciks, client)
+    result = publish(url, ciks, client)
     print(dict(result), flush=True)
     if result["failed"]:
         print(

@@ -1,16 +1,18 @@
-"""Expose annual-report excerpts from the relationship archive in the company index."""
+"""Expose annual-report excerpts from the filing archive in the company index."""
 
 import gzip
 import json
 from functools import lru_cache
 
-from pipeline import relationships
+from pathlib import Path
 from pipeline.extract import RULES
+
+SNAPSHOT = Path(__file__).with_name("annual_reports.jsonl.gz")
 
 
 @lru_cache(maxsize=1)
 def archive_reports():
-    with gzip.open(relationships.SNAPSHOT, "rt") as stream:
+    with gzip.open(SNAPSHOT, "rt") as stream:
         return sorted(
             map(json.loads, stream), key=lambda report: report["date"], reverse=True
         )

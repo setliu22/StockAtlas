@@ -13,7 +13,7 @@ import certifi
 import psycopg
 from psycopg.types.json import Jsonb
 
-from pipeline import coverage, relationships, store
+from pipeline import coverage, store
 
 INSERT = """
 INSERT INTO stockatlas.filings (accession, cik, filed, payload)
@@ -33,10 +33,15 @@ def connect(url):
 
 def values(row):
     accession = row["url"].split("/")[-2]
-    return accession, row["cik"], row["date"], Jsonb(row)
+    # The deployed filing schema requires both arrays, including the retired links field.
+    passages = row.get("passages")
+    if passages is None:
+        passages = [mention["quote"] for mention in row["mentions"]]
+    payload = dict(row, passages=passages, links=[])
+    return accession, row["cik"], row["date"], Jsonb(payload)
 
 
-def seed(url, snapshot=relationships.SNAPSHOT):
+def seed(url, snapshot=coverage.SNAPSHOT):
     """Owner-only initialization. Imported mirror data already exists on Render."""
     with connect(url) as pg:
         pg.execute(Path(__file__).with_name("filings.sql").read_text())
@@ -137,7 +142,7 @@ def pull_listings(path, url):
 
 
 def pull(path, url):
-    """Fetch each SEC filing once for both local views."""
+    """Fetch each SEC filing once for the local search index."""
     total = 0
     with closing(store.connect(path)) as db, connect(url) as pg:
         cursor = coverage.latest_seq(db)
@@ -158,26 +163,6 @@ def pull(path, url):
                 )
             cursor = batch[-1][0]
             total += len(batch)
-
-
-def project_relationships(path):
-    """Build relationship postings from local reports when the graph needs them."""
-    with closing(store.connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS sync_cursor(id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL)"
-        )
-        changes = db.execute(
-            "SELECT seq,payload FROM live_filing WHERE seq > COALESCE((SELECT seq FROM sync_cursor),0) ORDER BY seq"
-        )
-        last = None
-        for last, payload in changes:
-            relationships.put(db, json.loads(payload))
-        if last is not None:
-            db.execute(
-                "INSERT INTO sync_cursor VALUES(1,?) ON CONFLICT(id) DO UPDATE SET seq=excluded.seq",
-                (last,),
-            )
 
 
 class Replica:

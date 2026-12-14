@@ -5,9 +5,8 @@ import gzip
 import json
 from concurrent.futures import ThreadPoolExecutor
 
-from pipeline import archive, store
-from pipeline.counterparties import Resolver
-from pipeline.relationships import SNAPSHOT
+from pipeline import annual, archive, store
+from pipeline.coverage import SNAPSHOT
 
 
 def selection(companies):
@@ -24,11 +23,10 @@ def selection(companies):
                 yield cik, max(older)
 
 
-def publish(companies, jobs):
-    resolver = Resolver(companies)
+def publish(jobs):
     temp = SNAPSHOT.with_suffix(".tmp")
     missing = []
-    n = links = 0
+    n = 0
     with (
         temp.open("wb") as out,
         gzip.GzipFile(filename="", fileobj=out, mode="wb", mtime=0) as stream,
@@ -43,22 +41,21 @@ def publish(companies, jobs):
                 "-", ""
             ):
                 raise ValueError("Unexpected source " + accession)
-            report = resolver.report(row)
+            report = annual.record(row)
             stream.write(
                 (
                     json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n"
                 ).encode()
             )
             n += 1
-            links += len(report["links"])
             if n % 500 == 0:
-                print(n, "reports", links, "relationships", flush=True)
+                print(n, "reports", flush=True)
     if not n or len(missing) > len(jobs) * 0.01:
         raise ValueError(
             f"Missing {len(missing)} of {len(jobs)} reports. Retry with --fetch."
         )
     temp.replace(SNAPSHOT)
-    print(n, "reports", links, "relationships. Missing:", *missing)
+    print(n, "reports. Missing:", *missing)
 
 
 if __name__ == "__main__":
@@ -72,4 +69,4 @@ if __name__ == "__main__":
     if args.fetch:
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(archive.collect, jobs))
-    publish(companies, jobs)
+    publish(jobs)

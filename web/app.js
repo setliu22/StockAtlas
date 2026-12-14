@@ -188,14 +188,6 @@ function syncURL(push = false) {
   const url = new URL(location.href);
   url.search = '';
   if (state.t) url.searchParams.set('company', state.t);
-  const q = $('q').value.trim();
-  if (state.mode === 'relationships' && q) {
-    url.searchParams.set('trace', q);
-    if (trace.range !== 'all') url.searchParams.set('range', trace.range);
-    if (trace.direction !== 'any') url.searchParams.set('direction', trace.direction);
-    if (trace.asOf) url.searchParams.set('asOf', trace.asOf);
-    if (trace.result) url.searchParams.set('result', trace.result);
-  }
   if (['directory', 'saved'].includes(state.view)) url.searchParams.set('view', state.view);
   if (state.view === 'saved' && state.charts) url.searchParams.set('display', 'charts');
   if (state.sector) url.searchParams.set('sector', state.sector);
@@ -235,18 +227,6 @@ function fromURL() {
   state.page = Math.max(0, parseInt(p.get('page')) - 1 || 0);
   state.sort = p.get('sort') === 'cap' ? 'cap' : 'ticker';
   clearSearch();
-  if (p.get('trace')) {
-    state.mode = 'relationships';
-    trace.range = ['direct', 'indirect'].includes(p.get('range')) ? p.get('range') : 'all';
-    trace.direction = ['upstream', 'downstream'].includes(p.get('direction'))
-      ? p.get('direction')
-      : 'any';
-    trace.asOf = /^\d{4}-\d{2}-\d{2}$/.test(p.get('asOf')) ? p.get('asOf') : '';
-    $('q').value = p.get('trace').slice(0, 300);
-    $('q').focus();
-    search();
-    trace.result = p.get('result');
-  }
   refresh();
 }
 function source(f, quoted = false) {
@@ -360,7 +340,6 @@ function renderDetail({ company: c, evidence }) {
     <button class="phoneFacts" data-action="facts">${esc([money(c.cap), c.industry].join(' · '))}${icon('ChevronRight', 14)}</button>
     <div class="actions">${btn('pick', icon('GitCompareArrows', 16) + 'Compare', 'primary')}
     <a class="outline" href="/network?company=${t}&amp;from=${t}">${icon('Network', 16)}View graph</a></div>
-    <button class="traceLaunch" data-mode="relationships" data-query="${t}">${icon('Route', 16)}Trace business links${icon('ChevronRight', 15)}</button>
     ${market.priceChart(c, true)}
     <div class="bio"><dl>${facts
       .filter((x) => x[1])
@@ -625,125 +604,28 @@ function clearSearch() {
   document.querySelector('.query label kbd').hidden = false;
   document.querySelector('[data-action="clear"]').hidden = true;
 }
-const trace = { range: 'all', direction: 'any', asOf: '' };
-function traceControls() {
-  return `<div class="traceFilters">
-    <label>Steps<select data-trace="range">${opts(
-      [
-        ['all', '1–3 steps'],
-        ['direct', 'Direct only'],
-        ['indirect', '2–3 steps'],
-      ],
-      trace.range,
-    )}</select></label>
-    <label>Follow<select data-trace="direction">${opts(
-      [
-        ['any', 'All links'],
-        ['upstream', 'Suppliers'],
-        ['downstream', 'Customers'],
-      ],
-      trace.direction,
-    )}</select></label>
-    <label>Filed by<input type="date" data-trace="asOf" value="${esc(trace.asOf)}"></label>
-    </div>`;
-}
-async function findRelationships(q, id) {
-  const params = new URLSearchParams({
-    q,
-    direction: trace.direction,
-    minimum: trace.range === 'indirect' ? 2 : 1,
-    hops: trace.range === 'direct' ? 1 : 3,
-  });
-  if (trace.asOf) params.set('asOf', trace.asOf);
-  const data = await get('relationships?' + params);
-  if (id !== queryId) return;
-  searchRows = data.results;
-  const target = searchRows.find((r) => r.ticker === trace.result);
-  if (trace.result && !target) {
-    trace.result = null;
-    syncURL();
-  }
-  $('matches').innerHTML =
-    `<small>${fmt(data.reports)} reports · ${fmt(data.relationships)} named links${data.latest ? ' · Latest filing ' + esc(data.latest) : ''}</small>` +
-    (data.sync === 'cached'
-      ? '<p>Refresh unavailable. Showing the last locally indexed filings.</p>'
-      : data.sync === 'pending'
-        ? '<p>Checking for new filings. Showing the last available results.</p>'
-        : '') +
-    (searchRows.length
-      ? searchRows
-          .map(
-            (r, i) =>
-              `<button class="row traceRow" data-hit="${i}">${identity(r.ticker)}
-         <small>${r.steps.length} step${r.steps.length === 1 ? '' : 's'} · via ${esc(r.path.slice(0, -1).join(' › '))}</small></button>`,
-          )
-          .join('')
-      : `<p>${data.matches ? 'No named links found for this search. Try all links or a different date.' : 'No matching filing passage or company found. Try a ticker or fewer words.'}</p>`);
-  if (target && !$('results').hidden) traceDialog(target);
-}
-function traceDialog(hit) {
-  trace.result = hit.ticker;
-  syncURL();
-  const labels = {
-    customer: 'reports sales to',
-    supplier: 'reports sourcing from',
-    'power agreement': 'reports a power purchase agreement with',
-    agreement: 'reports an agreement with',
-    collaboration: 'describes collaboration with',
-    dependency: 'describes reliance on',
-  };
-  const quote = (
-    e,
-  ) => `<article class="citation"><div class="kind">${esc(e.ticker)} · Annual report</div>
-    <blockquote>…${esc(e.quote)}…</blockquote>${source(e, true)}</article>`;
-  modal(
-    'Business links · ' + hit.ticker,
-    `<div class="tracePath">${hit.path.map((t) => `<button data-company="${t}" title="${esc(companies[t].name)}">${t}</button>`).join(icon('ChevronRight', 15))}</div>
-     <p class="note">Each step comes from the latest indexed report for its filer${trace.asOf ? ' through ' + esc(trace.asOf) : ''}. Automated name matches can be wrong. A path doesn’t establish a current contract or financial benefit.</p>
-     ${hit.seed ? '<h3>Search match · ' + esc(hit.seed.ticker) + '</h3>' + quote(hit.seed) : ''}
-     ${hit.steps.map((e, i) => `<h3>${i + 1}. ${esc(companies[e.ticker].name)} ${labels[e.kind]} ${esc(companies[e.other].name)}</h3>${quote(e)}`).join('')}
-     <div class="actions"><button class="outline" data-action="backToLinks">Back to results</button>
-     <button class="primary" data-company="${hit.ticker}">Research ${hit.ticker}</button></div>`,
-  );
-}
-
 function search() {
   if (!catalog) return;
   const q = $('q').value.trim(),
     id = ++queryId;
   clearTimeout(timer);
-  trace.result = null;
-  if (state.mode === 'relationships' || new URL(location.href).searchParams.has('trace')) syncURL();
   $('filters').hidden = true;
   $('results').hidden = false;
   document.querySelector('.query label kbd').hidden = !!q;
   document.querySelector('[data-action="clear"]').hidden = !q;
-  const tracing = state.mode === 'relationships';
   const related = state.mode === 'indirect';
   $('results').innerHTML =
-    (tracing
-      ? `<div class="modes"><button data-mode="companies">Back to company search</button></div>
-         <p class="searchHelp">Business links named in annual reports</p>${traceControls()}`
-      : `<div class="modes" role="group" aria-label="Search results">
+    `<div class="modes" role="group" aria-label="Search results">
            <button data-mode="companies" aria-pressed="${!related}" class="${related ? '' : 'on'}">Companies</button>
            <button data-mode="indirect" aria-pressed="${related}" class="${related ? 'on' : ''}">Related companies</button>
          </div>
-         ${related ? '<p class="searchHelp">These companies share a filing topic with a search match.</p>' : ''}`) +
+         ${related ? '<p class="searchHelp">These companies share a filing topic with a search match.</p>' : ''}` +
     '<div id="matches" aria-live="polite"></div>';
   searchRows = [];
   if (!q) {
     $('matches').innerHTML =
       '<small>Try a search</small>' +
-      (tracing
-        ? ['Nuclear energy', 'MSFT', 'WMT', 'NVDA']
-        : [
-            'Data center cooling',
-            'Semiconductors',
-            'Cloud computing',
-            'Solar energy',
-            'Payment processing',
-          ]
-      )
+      ['Data center cooling', 'Semiconductors', 'Cloud computing', 'Solar energy', 'Payment processing']
         .map(
           (k) =>
             '<button class="suggest" data-query="' +
@@ -759,7 +641,6 @@ function search() {
   $('matches').innerHTML = '<p>Searching…</p>';
   timer = setTimeout(async () => {
     try {
-      if (tracing) return await findRelationships(q, id);
       const list = await get(
         (related ? 'discover?' : 'search?mode=auto&') + new URLSearchParams({ q }),
       );
@@ -819,7 +700,6 @@ $('q').onkeydown = (e) => {
   }
 };
 function chooseHit(hit) {
-  if (hit.steps) return traceDialog(hit);
   if (!hit.via) return openCompany(hit.ticker, hit.match);
   modal(
     'Related company · ' + hit.ticker,
@@ -1069,7 +949,6 @@ function sources() {
  <h3>${fmt(catalog.evidence)} passages from ${fmt(catalog.filings)} SEC filings</h3>
  <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Forms 10-K, 20-F and 40-F. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>
  <p>Reviewers checked ${catalog.reviewed} activities against the filings. StockAtlas found the remaining passages by matching words in sections of reports from a <a href="https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020" target="_blank" rel="noopener">filing archive</a>. A company may mention a competitor or a risk. Open the report to check the context. FY refers to the fiscal year covered by the report.</p>
- <h3>Business links</h3><p>This search uses a separate, larger collection of annual report excerpts. StockAtlas matches a named company to phrases about sales, sourcing, agreements, collaboration or dependence. The latest available report per filer supplies the links at the date you select. A missing link can reflect limited filing coverage. Only explicit supplier, customer and dependency matches enter directional searches.</p>
  <h3>Search</h3><p>Company search matches names, tickers, industries and SEC filing text. When available, it also looks for passages with similar meaning. Related companies share a filing topic with a search match.</p>
  <details><summary>How similarity scores work</summary>${methodology()}</details>
  <p>The directory includes ${fmt(catalog.addedCompanies)} companies automatically added from SEC exchange listings. Their market cap and filing excerpts can be unavailable.</p>
@@ -1091,11 +970,6 @@ function watchlistMode(charts) {
 const actions = {
   showList: () => watchlistMode(false),
   showCharts: () => watchlistMode(true),
-  backToLinks: () => {
-    $('modal').close();
-    $('q').focus();
-    search();
-  },
   facts: () =>
     modal(
       state.t + ' · Company profile',
@@ -1143,11 +1017,6 @@ const actions = {
   browse: () => navigate('directory'),
 };
 document.addEventListener('change', (e) => {
-  if (e.target.dataset.trace) {
-    trace[e.target.dataset.trace] = e.target.value;
-    search();
-    return;
-  }
   const filter = e.target.dataset.filter;
   if (filter) {
     state[filter] = e.target.checked;
@@ -1217,12 +1086,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     hidePops();
     $('q').blur();
-  }
-});
-$('modal').addEventListener('close', () => {
-  if (trace.result && !$('modal').open) {
-    trace.result = null;
-    syncURL();
   }
 });
 window.addEventListener('popstate', fromURL);

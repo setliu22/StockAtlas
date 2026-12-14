@@ -30,4 +30,3 @@ jobs:
           ATLAS_TEST_POSTGRES: postgresql://postgres@localhost:5432/stockatlas_test
       - run: node --test tests/*.test.js
       - run: python -m benchmark.web
-      - run: python -m benchmark.relationships

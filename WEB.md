@@ -9,68 +9,29 @@ python3 server.py
 
 Open [StockAtlas](http://127.0.0.1:8765/). The local development server binds to loopback. No API keys, accounts, database setup, or SEC downloads are required. Change the port with `--port 8766`. The web project ZIP includes the model in StockAtlas-Neural.html. If working from source without the HTML, prepare the pinned assets once with `python3 neural/bundle.py --download --prepare-only`. Keyword search and graph traversal also work without Node or the neural assets.
 
-## Trace business links
+## Filing archive
 
-Open [the nuclear energy example](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO) or choose **Trace business links** on a company profile. Each step shows the reporting company, the named counterparty, the filing date, a passage and the original SEC link. The URL preserves the query, filters and selected destination.
+The company index uses a compact archive of annual report passages alongside new SEC filings. To rebuild the packaged filing archive from the pinned mirror, run `python3 -m pipeline.backfill --fetch`. The archive download can be several gigabytes.
 
-- Search for **nuclear energy** and choose **2–3 steps**. Select **CRDO**. Constellation reports a power purchase agreement with Microsoft. Credo describes working with Microsoft on networking technology. Those are two separate disclosures. The filings do not say that nuclear demand drives Credo’s sales.
-- Search for **WMT** and follow **Suppliers** to find companies that report selling to Walmart. **Customers** follows the opposite direction. Selecting **All links** also includes collaborations and agreements whose wording alone does not establish buyer and seller roles.
-- Search for **CEG**, select **Direct only**, and set **Filed by** to 2025-12-31. Compare the disclosed counterparties with the results after clearing the date. Each date uses the latest indexed 10-K per filer on or before that day. A missing mention does not establish the end of an agreement.
+The free Render service uses [render.yaml](render.yaml) and builds the search index and pinned model assets. Neon keeps the new filings available across deploys.
 
-### Coverage and retrieval
-
-The separate business-link index includes **4,148 Form 10-K reports for 3,659 issuers**, filed from February 15, 2024 through May 29, 2026. Of these issuers, 489 have two reports. The 19,812 indexed excerpts include 367 relationship observations across all versions. Keeping one latest report per issuer leaves 16,976 excerpts and 325 observations. These counts refer to the packaged snapshot. Company comparisons, the directory filing filter, and the topic graph continue to use the smaller passage collection described below.
-
-The [pinned filing archive](https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020/tree/6f9d160c13a458decdf5d0ea80715e21db1109c0) supplies an initial filing window per issuer plus a prior year where available for the original S&P directory. Four of 4,152 candidates lacked sufficient visible text. The backfill chooses candidates by accession year and accession string. It does not cover all filings. It prefers Item 1 and falls back to an early text window. The extractor keeps up to ten topic excerpts per filing plus named relationship excerpts. The rule-based name resolver looks immediately after sales, sourcing, agreement, collaboration and dependency phrases. It rejects known ambiguities and some negated or conditional wording. It can miss later names in lists, misattribute a subsidiary, or pick up past agreements. Inspect the cited filing before relying on a match.
-
-The API accepts `GET /api/relationships?q=nuclear+energy&minimum=2&hops=3&direction=any&asOf=2026-05-29`. The step range defaults to 1–3. Direction accepts `any`, `upstream` and `downstream`. Omit the date for the latest indexed reports. The response contains coverage, matching seed count and up to 40 destinations with the strongest path found for each.
-
-1. Exact names and tickers start from that company. For text, the search engine uses SQLite full-text search. It ranks passages containing all retained query terms by BM25 with k1 = 1.2 and b = 0.75. It ignores common question words and considers up to 16 distinct terms.
-2. Up to 25 connected starting companies receive weight 1 / (1 + 0.1 × zero-based rank). Each step multiplies that weight by 0.85 for sales, supply or dependency evidence and 0.70 for other links. After the first step, the score also divides by 1 + log₂(intermediate degree) / 4. Scores rank paths and have no probability interpretation.
-3. The traversal keeps the 200 highest-scoring candidates per depth, avoids cycles and excludes starting companies and destinations reached below the minimum step count. The API preserves the filing direction separately from traversal order. Paths are approximate and need not represent a flow of goods, revenue or risk.
-
-### Build, update and deploy
-
-The web server initializes the SQLite index automatically. Recreate the packaged data from the pinned mirror with the following commands. The first can download several gigabytes. Review missing accessions in its output before publishing the compressed snapshot.
-
-```sh
-python3 -m pipeline.backfill --fetch
-python3 -m pipeline.relationships
-python3 -m benchmark.relationships
-```
-
-For incremental updates on persistent storage, set `SEC_CONTACT` to a real email address for the SEC User-Agent. Run one updater per database. The first example checks two issuers once and the second polls the directory six hours after each completed run.
-
-```sh
-python3 -m pipeline.refresh --ticker CEG --ticker MSFT
-python3 -m pipeline.refresh --interval-hours 6
-```
-
-The updater checks each issuer’s latest unamended 10-K in recent submissions. Three workers share a request-start interval of 250 ms and retry transient errors. Known accessions skip document downloads. Each new filing, its postings and the graph version commit together. Failed issuers can be retried without reimporting successful ones. A read transaction keeps the postings and cached graph consistent while writes continue. The next business-link query sees committed changes without a server restart. The updater leaves the comparison and embedding snapshots unchanged.
-
-The free Render service uses [render.yaml](render.yaml), one threaded Gunicorn worker and native ONNX Runtime with the pinned BGE model. The build prepares model assets and both indexes. The disk is disposable. Neon retains the reports needed to reconstruct the business-link index. Check [service health](https://stockatlas.onrender.com/healthz) after deployment.
-
-### Automatic company discovery
+## Automatic company discovery
 
 [Discover SEC listings](https://github.com/setliu22/StockAtlas/actions/workflows/listings.yml) runs daily at **04:17 UTC**. It checks [SEC exchange listings](https://www.sec.gov/files/company_tickers_exchange.json) against the [Nasdaq symbol directories](https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs) and verifies the CIK, ticker, exchange, industry code and recent filing types in the issuer’s SEC submissions. This includes US-listed foreign issuers. The screen excludes OTC listings, test securities, funds, blank checks and common types of non-equity securities. Some listings may be missed while sources disagree or because of the screening rules.
 
-The worker adds one primary ticker per new CIK. Existing tickers and aliases are reserved. The job leaves existing records intact, including listings that subsequently change tickers or delist. Postgres rejects duplicate CIKs and tickers. No market cap is inferred from the SEC filing. The separate 10-K job includes newly added issuers in the next rotation. A new issuer can appear in Industries, search, comparisons and watchlists before there are filing passages or business links. The filing-topic graph incorporates archived and refreshed annual-report excerpts.
+The worker adds one primary ticker per new CIK. Existing tickers and aliases are reserved. The job leaves existing records intact, including listings that subsequently change tickers or delist. Postgres rejects duplicate CIKs and tickers. No market cap is inferred from the SEC filing. The separate 10-K job includes newly added issuers in the next rotation. A new issuer can appear in Industries, search, comparisons and watchlists before there are filing passages. The filing-topic graph incorporates archived and refreshed annual-report excerpts.
 
 On the first API request and at most once per hour thereafter, Render reads new issuer rows into a local SQLite cache and replaces its directory and peer index together. The packaged directory includes the first 430 verified additions, including ASML, ARM and TSM. Open pages need a reload. An unavailable database leaves the last local directory in use, with a retry after 15 minutes. For an existing deployment, apply [the issuer migration](pipeline/listings.sql) once as the database owner. Run `python -m pipeline.listings` with the same two ingest variables as the filing job or start the workflow manually.
 
-### Hosted filing refresh
+## Hosted filing refresh
 
 [Refresh SEC filings](https://github.com/setliu22/StockAtlas/actions/workflows/refresh.yml) runs daily at **05:37 UTC** on a standard Linux runner. The schedule is best effort. It looks for unamended 10-Ks in the last five calendar days of weekday [SEC daily indexes](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) and checks a seventh of the directory each day. This weekly rotation covers gaps and blocked daily indexes. Each check reads the issuer’s latest unamended annual report (10-K, 20-F or 40-F) in recent submissions. For 40-F filings it can read the annual information form, annual report or management discussion within the same SEC submission. Excerpts link directly to the document that supplied them. The job can miss intermediate reports, amendments and filings outside the directory. Run the workflow manually with primary tickers to retry specific issuers. A warning indicates partial failures. At 10% failures the run fails, preserving batches already committed.
 
-Neon holds compact JSON per accession, including the filing identity, passages, dates, links and supporting text. Full documents and embeddings stay out of Postgres. A single writer lock orders commits. Render downloads new SEC rows in batches of 250 on the first API request and checks again at most hourly. Profiles and business links use the same local copy. The refresh builds the Business Links index from that copy. Search continues to serve the available index while the refresh runs. A local transaction updates both the search index and the sequence cursor. If Neon is unavailable, the endpoint reports `sync: cached`, keeps serving the local index and retries on a request after 15 minutes. With no reader configured, `sync: packaged` indicates local-only operation. `sync: synced` means the last database pull succeeded, not that every issuer filed recently. Check the Actions log for SEC discovery failures. Refreshed reports also update company profiles, keyword search and the filing-topic graph. New excerpts join topic scoring immediately. Meaning search uses the available packaged embeddings.
+Neon holds compact JSON per accession, including the filing identity, dates and supporting passages. Full documents and embeddings stay out of Postgres. A single writer lock orders commits. Render downloads new SEC rows in batches of 250 on the first API request and checks again at most hourly. Search continues to serve the available index while the refresh runs. A local transaction updates both the search index and the sequence cursor. If Neon is unavailable, the endpoint reports `sync: cached`, keeps serving the local index and retries on a request after 15 minutes. With no reader configured, `sync: packaged` indicates local-only operation. `sync: synced` means the last database pull succeeded, not that every issuer filed recently. Check the Actions log for SEC discovery failures. Refreshed reports also update company profiles, keyword search and the filing-topic graph. New excerpts join topic scoring immediately. Meaning search uses the available packaged embeddings.
 
 For a fresh deployment, create two ordinary login roles named `atlas_ingest` and `atlas_reader` with separate random passwords and no elevated privileges. Set `ATLAS_OWNER_URL` temporarily to the direct owner connection and run `python -m pipeline.durable` to apply [the filing schema](pipeline/filings.sql) and [issuer schema](pipeline/listings.sql) and load the packaged history. Keep owner credentials out of both hosted services. Use TLS with hostname verification. Store the pooled ingest connection as the GitHub Actions secret `ATLAS_INGEST_URL` and the downloader email as `SEC_CONTACT`. Set Render’s `ATLAS_READER_URL` to the pooled reader connection. Run `python -m pipeline.scheduled` with the ingest variables to perform the same check locally. Set `ATLAS_TICKERS` to limit a manual run.
 
 The two daily jobs each time out after 15 minutes, at most 930 scheduled runner minutes for a 31-day month. Manual runs, other workflows and other private repositories share the account’s [Actions allowance](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Review [Neon limits](https://neon.com/pricing) as the history grows. No worker needs a continuously open database connection.
-
-### Relationship benchmark
-
-The relationship benchmark varies the traversal limit over seven development queries with 21 expected paths. It measures the mean fraction of each query’s expected paths recovered in the first five results and reports median and 95th-percentile local engine latency. The examples were chosen from this corpus. This diagnostic does not estimate extraction precision, economic causality or performance on unseen questions.
 
 ## Find similar companies
 
@@ -115,7 +76,7 @@ The graph, filters and peer search use the same [StockAtlas industry mapping](pi
 2. Otherwise, use the [directory subindustry](pipeline/companies.csv) where available. A more specific footwear SIC can refine a broad apparel label. The original subindustry remains available for comparison.
 3. Map the numeric SEC Standard Industrial Classification (SIC) code to an industry. If it is missing, accept only recognized screener labels. Leave unsupported cases unclassified and report them at build time. Broad codes can still misrepresent a diversified business.
 
-Run `python3 -m pipeline.market` after changing either mapping. This rebuilds the checked-in directory from the pinned inputs. Scheduled filing refreshes update relationships separately. Run `python3 -m unittest test_web` and `node --test tests/network.test.js` to check the hierarchy and source coverage.
+Run `python3 -m pipeline.market` after changing either mapping. This rebuilds the checked-in directory from the pinned inputs. Scheduled filing refreshes add new excerpts. Run `python3 -m unittest test_web` and `node --test tests/network.test.js` to check the hierarchy and source coverage.
 
 The market data is served by GET /api/network and GET /api/network/{CIK}. The packaged JSON files work offline. Rebuild with `python3 -m pipeline.market --filings` after installing requests and lxml. The script verifies the two source CSV hashes, reuses the pinned filing archive below, and caches each successful microcap extraction by accession. It checks the first 450 KB of a filing, retrying with up to 1.4 MB if the initial parse fails. Of 1,255 eligible microcap reports, three lacked enough visible text and 28 had no retained topic. Review the output before updating the shipped snapshot. Restart the server after changes.
 

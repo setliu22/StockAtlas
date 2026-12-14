@@ -7,7 +7,6 @@ import os
 import re
 from collections import defaultdict
 from contextlib import closing
-from datetime import date
 from functools import lru_cache
 
 import numpy as np
@@ -19,7 +18,6 @@ from pipeline import (
     durable,
     listings,
     network,
-    relationships,
     semantic,
     store,
 )
@@ -38,7 +36,6 @@ class Atlas:
             listings.merge(rows, additions)
             self.filing_seq = coverage.attach(rows, db)
             store.sync(db, rows)
-            relationships.bootstrap(db)
             self.market = {
                 k: v for k, v in store.market_snapshot().items() if k != "companies"
             }
@@ -96,7 +93,6 @@ class Atlas:
             )
             for term in {name, short, t, *c["aliases"].split()}:
                 self.identities[term].append(t)
-        self.relationships = relationships.Graph(path, self.companies)
         if previous is None:
             self.encoder = semantic.Encoder()
             atexit.register(self.encoder.close)
@@ -280,15 +276,12 @@ class Atlas:
 def create_app(path=store.DB):
     path.parent.mkdir(parents=True, exist_ok=True)
     current = Atlas(path)
-    if current.filing_seq:
-        durable.project_relationships(path)
     reader = os.environ.get("ATLAS_READER_URL")
 
     def update_directory(path, url):
         nonlocal current
         listing_seq = durable.pull_listings(path, url)
         durable.pull(path, url)
-        durable.project_relationships(path)
         with closing(store.connect(path)) as db:
             filing_seq = coverage.latest_seq(db)
         if listing_seq > current.listing_seq or filing_seq > current.filing_seq:
@@ -360,33 +353,6 @@ def create_app(path=store.DB):
     @app.get("/healthz")
     def health():
         return jsonify(status="ok")
-
-    @app.get("/api/relationships")
-    def relationship_search():
-        q = request.args.get("q", "").strip()
-        hops = request.args.get("hops", "3")
-        minimum = request.args.get("minimum", "1")
-        direction = request.args.get("direction", "any")
-        as_of = request.args.get("asOf", "9999-12-31")
-        try:
-            valid_date = date.fromisoformat(as_of).isoformat() == as_of
-        except ValueError:
-            valid_date = False
-        if (
-            not 1 <= len(q) <= 300
-            or hops not in ("1", "2", "3")
-            or minimum not in ("1", "2", "3")
-            or minimum > hops
-            or direction not in ("any", "upstream", "downstream")
-            or not valid_date
-        ):
-            return jsonify(
-                error="Check the search, date, direction and range of 1–3 steps."
-            ), 400
-        results = atlas.relationships.search(
-            q, int(hops), as_of, direction, int(minimum)
-        )
-        return jsonify(**results, sync=directory.status)
 
     @app.get("/api/discover")
     def discover():

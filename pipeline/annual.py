@@ -129,3 +129,7 @@ def read(client, cik, meta):
     raise ValueError(
         "Insufficient readable business text in 40-F or its annual exhibits"
     )
+
+
+def record(row):
+    return dict(cik=row["cik"], date=row["date"], url=row["url"], mentions=extract(row["text"]))

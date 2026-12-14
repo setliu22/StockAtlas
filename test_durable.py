@@ -8,8 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import edgar
-from pipeline import durable, listings, relationships, scheduled, store
-from test_relationships import filing
+from pipeline import annual, durable, listings, scheduled, store
 
 
 class Discovery(unittest.TestCase):
@@ -89,7 +88,6 @@ USED|Former issuer|N|N""",
                 url="https://www.sec.gov/Archives/edgar/data/9999999999/999999999926000001/test.htm",
                 date="2026-12-13",
                 passages=["We build water infrastructure."],
-                links=[],
                 mentions=[
                     dict(
                         label="Water infrastructure",
@@ -185,7 +183,15 @@ class DurableStorage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "atlas.db"
             snapshot = Path(tmp) / "seed.gz"
-            original = filing("1", "We work closely with Bravo.", 2025)
+            def filing(year):
+                accession = f"0000000001{year % 100}000001"
+                return annual.record(dict(
+                    cik="1", date=f"{year}-03-01",
+                    url=f"https://www.sec.gov/Archives/edgar/data/1/{accession}/a.htm",
+                    text="We operate data centers that host graphics processors for customers.",
+                ))
+
+            original = filing(2025)
             with gzip.open(snapshot, "wt") as out:
                 out.write(json.dumps(original) + "\n")
             self.assertEqual(durable.seed(url, snapshot), 1)
@@ -206,21 +212,18 @@ class DurableStorage(unittest.TestCase):
             self.assertEqual(len(saved), 1)
             self.assertEqual(saved[0]["ticker"], "NEW")
             self.assertEqual(durable.listings(url, saved[0]["seq"]), [])
-            row = filing("1", "We depend on Delta.", 2026)
+            row = filing(2026)
             self.assertEqual(durable.append(url, [row]), 1)
             self.assertEqual(durable.append(url, [row]), 0)
             for iteration in range(2):
-                db = store.connect(path)
-                relationships.bootstrap(db, snapshot)
-                self.assertEqual(durable.pull(path, url), 1)
-                self.assertEqual(durable.pull(path, url), 0)
-                durable.project_relationships(path)
-                durable.project_relationships(path)
-                self.assertEqual(
-                    db.execute("SELECT count(*) FROM report").fetchone()[0], 2
-                )
-                self.assertEqual(
-                    db.execute("SELECT count(*) FROM relation").fetchone()[0], 2
-                )
+                with store.connect(path) as db:
+                    self.assertEqual(durable.pull(path, url), 1)
+                    self.assertEqual(durable.pull(path, url), 0)
+                    cached = db.execute("SELECT payload FROM live_filing").fetchall()
+                    self.assertEqual(len(cached), 1)
+                    payload = json.loads(cached[0][0])
+                    self.assertEqual(payload["links"], [])
+                    self.assertEqual(payload["mentions"], row["mentions"])
+                    self.assertEqual(payload["url"], row["url"])
                 db.close()
                 path.unlink()

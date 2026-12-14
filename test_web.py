@@ -295,34 +295,9 @@ class WebAPI(unittest.TestCase):
             self.assertEqual([e["ticker"] for e in r["edges"]], [r["via"], r["ticker"]])
             self.assertTrue(all(e["topic"] == r["topic"] for e in r["edges"]))
 
-    def test_relationship_search(self):
-        q = "companies that indirectly benefit from increasing nuclear energy demand"
-        data = self.client.get(
-            "/api/relationships", query_string={"q": q, "minimum": 2}
-        ).get_json()
-        self.assertGreater(data["reports"], 3500)
-        self.assertGreater(data["relationships"], 300)
-        cred = next(r for r in data["results"] if r["ticker"] == "CRDO")
-        self.assertEqual(cred["path"], ["CEG", "MSFT", "CRDO"])
-        self.assertIn("nuclear energy", cred["seed"]["quote"])
-        self.assertEqual([e["ticker"] for e in cred["steps"]], ["CEG", "CRDO"])
-        self.assertEqual(cred["steps"][0]["kind"], "power agreement")
-        self.assertTrue(all(len(r["steps"]) >= 2 for r in data["results"]))
-        historical = self.client.get(
-            "/api/relationships?q=CEG&asOf=2025-12-31&hops=1"
-        ).get_json()
-        self.assertEqual([r["ticker"] for r in historical["results"]], ["MSFT"])
+    def test_removed_relationship_endpoint(self):
+        self.assertEqual(self.client.get("/api/relationships?q=NVDA").status_code, 404)
         self.assertEqual(self.client.get("/healthz").status_code, 200)
-        for param in [
-            "hops=0",
-            "hops=4",
-            "minimum=2&hops=1",
-            "direction=wrong",
-            "asOf=2025-02-30",
-        ]:
-            self.assertEqual(
-                self.client.get("/api/relationships?q=CEG&" + param).status_code, 400
-            )
 
     def test_bounds_and_private_paths(self):
         for path in [
