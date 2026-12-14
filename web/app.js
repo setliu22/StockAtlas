@@ -207,14 +207,23 @@ function syncURL(push = false) {
   const label = { explore: state.t, saved: 'Watchlist', directory: 'Companies' }[state.view];
   document.title = label ? label + ' · StockAtlas' : 'StockAtlas';
 }
+function requestedView(params, company) {
+  const view = params.get('view');
+  return ['directory', 'saved'].includes(view) ? view : company ? 'explore' : 'home';
+}
+
+function showView(view) {
+  document.body.classList.toggle('listing', view !== 'explore');
+  document.body.classList.toggle('home', view === 'home');
+  document.querySelectorAll('nav [data-view]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.view === view);
+  });
+}
+
 function fromURL() {
   const p = new URLSearchParams(location.search);
   state.t = Object.hasOwn(companies, p.get('company')) ? p.get('company') : '';
-  state.view = ['directory', 'saved'].includes(p.get('view'))
-    ? p.get('view')
-    : state.t
-      ? 'explore'
-      : 'home';
+  state.view = requestedView(p, state.t);
   state.charts = state.view === 'saved' && p.get('display') === 'charts';
   state.scope = Object.hasOwn(catalog.topics, p.get('topic')) ? p.get('topic') : '';
   const sector =
@@ -302,13 +311,7 @@ function openCompany(t, hit) {
 async function refresh(hit) {
   const id = ++revision;
   const research = state.view === 'explore';
-  document.body.classList.toggle('listing', !research);
-  document.body.classList.toggle('home', state.view === 'home');
-  document
-    .querySelectorAll('[data-view]')
-    .forEach((b) =>
-      b.classList.toggle('active', b.dataset.view === state.view && !!b.closest('nav')),
-    );
+  showView(state.view);
   updateCounts();
   syncURL();
   window.scrollTo(0, 0);
@@ -1250,6 +1253,15 @@ $('modal').addEventListener('close', () => {
 });
 window.addEventListener('popstate', fromURL);
 async function start() {
+  const params = new URLSearchParams(location.search);
+  const view = requestedView(params, params.get('company'));
+  showView(view);
+  const heading = { directory: 'Companies', saved: 'Watchlist' }[view];
+  if (heading) {
+    document.title = heading + ' · StockAtlas';
+    $('directory').innerHTML =
+      `<div class="headline"><h1>${heading}</h1></div><p class="note" role="status">Loading ${heading.toLowerCase()}…</p>`;
+  }
   catalog = await get('catalog');
   $('q').disabled = false;
   $('q').placeholder = 'Company, ticker or topic…';

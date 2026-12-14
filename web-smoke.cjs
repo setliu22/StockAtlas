@@ -294,6 +294,29 @@ const assert = require('node:assert/strict');
     await click('#panel .item:has-text("Footwear")');
     await see('#panel .match:has-text("CROX")');
     await see('#panel .match:has-text("WEYS")');
+    // Hold the catalog request to inspect the first screen after following a graph link.
+    let releaseCatalog;
+    const catalogGate = new Promise((resolve) => {
+      releaseCatalog = resolve;
+    });
+    await p.route(
+      '**/api/catalog',
+      async (route) => {
+        await catalogGate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await click('nav a[href="/?view=directory"]');
+    try {
+      await see('#directory h1:has-text("Companies")');
+      await see('#directory [role=status]:has-text("Loading companies")');
+      assert.equal(await p.locator('#homeIntro').isVisible(), false);
+      assert.equal(await p.locator('#detail').isVisible(), false);
+    } finally {
+      releaseCatalog();
+    }
+    await see('#directory .entry [data-company]');
     assert.deepEqual(errors, []);
     console.log('Browser checks passed');
   } finally {
