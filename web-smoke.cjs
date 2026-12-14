@@ -388,6 +388,39 @@ const assert = require('node:assert/strict');
     await click('#fadeCompany');
     assert.equal(await p.getAttribute('#fadeCompany', 'aria-pressed'), 'false');
 
+    await p.goto(base + '/network?sector=Utilities');
+    await see('#total:has-text("companies")');
+    const utilitiesCount = Number((await p.textContent('#total')).match(/^[\d,]+/)[0].replaceAll(',', ''));
+    assert.ok(utilitiesCount > 1);
+    const boxCompanies = async () => {
+      await click('#boxSelect');
+      const graphBounds = await p.locator('#graph').boundingBox();
+      const filterBounds = await p.locator('.bar').boundingBox();
+      await p.mouse.move(graphBounds.x + 2, filterBounds.y + filterBounds.height + 2);
+      await p.mouse.down();
+      await p.mouse.move(graphBounds.x + graphBounds.width - 2, graphBounds.y + graphBounds.height - 34, { steps: 5 });
+      await p.mouse.up();
+      await see('#selectionStatus:has-text("' + utilitiesCount + ' selected")');
+    };
+    await boxCompanies();
+    await p.keyboard.press('Escape');
+    assert.equal(await p.getAttribute('#boxSelect', 'aria-pressed'), 'false');
+    await boxCompanies();
+    await click('#highlightSelection');
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-watch')));
+    assert.equal(saved.length, utilitiesCount + 1);
+    assert.ok(saved.includes('AAME') && saved.includes('XEL'));
+    await p.check('#highlightsOnly');
+    await graphCount(String(utilitiesCount));
+    await boxCompanies();
+    await click('#fadeSelection');
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-graph-faded')).length), utilitiesCount);
+    await p.reload();
+    await boxCompanies();
+    await click('#restoreSelection');
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-graph-faded'))), []);
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-watch'))), saved);
+
     await p.setViewportSize({ width: 320, height: 750 });
     assert.ok(
       await p.locator('#scope').evaluate((el) => el.getBoundingClientRect().right <= innerWidth),

@@ -86,11 +86,13 @@
         id="graph"
         aria-label="Company network. Drag to pan, scroll or pinch to zoom. Use the search field to locate a company."
       ></canvas>
+      <div id="selectionBox" aria-hidden="true" hidden></div>
       <section id="summary">
         <div id="total" role="status">Loading the graph…</div>
         <div id="hint"></div>
       </section>
       <div class="zoom">
+        <button id="boxSelect" aria-pressed="false" aria-controls="selectionActions">Box select</button>
         <div>
           <button id="out" aria-label="Zoom out"><i data-i="Minus"></i></button
           ><button id="reset" title="Reset zoom and position">100%</button
@@ -98,6 +100,14 @@
         </div>
         <button id="fit" title="Fit graph"><i data-i="Scan"></i></button>
         <button id="expand" title="Toggle full screen"><i data-i="Maximize"></i></button>
+      </div>
+      <div id="selectionActions" hidden>
+        <div id="selectionStatus" role="status"></div>
+        <div class="selection-buttons">
+          <button id="highlightSelection" disabled>Highlight all</button>
+          <button id="fadeSelection" disabled>Hide all</button>
+          <button id="restoreSelection" disabled>Show all</button>
+        </div>
       </div>
       <div id="tip" hidden></div>
       <aside id="panel" hidden></aside>

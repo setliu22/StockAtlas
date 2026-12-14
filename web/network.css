@@ -349,6 +349,49 @@ select option {
   font-size: 12px;
   width: 57px;
 }
+#boxSelect {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+}
+#boxSelect[aria-pressed='true'] {
+  color: white;
+  background: #294888;
+  border-color: #8aaaff;
+}
+#graph.box-select {
+  cursor: crosshair;
+}
+#selectionBox {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid #9cbaff;
+  background: #7da4ff29;
+}
+#selectionActions {
+  position: absolute;
+  right: 12px;
+  bottom: 65px;
+  max-width: calc(100% - 24px);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #101b2d;
+  font-size: 12px;
+}
+.selection-buttons {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.selection-buttons button {
+  border-radius: 6px;
+  padding: 7px;
+}
+.selection-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 #tip {
   z-index: 1;
   position: absolute;

@@ -105,6 +105,7 @@
   }
   function refresh(restore) {
     if (!data) return;
+    endBoxSelect();
     clearTimeout(resizeTimer);
     dimensions();
     const filing = mode.value === 'topics';
@@ -396,6 +397,7 @@
   }
   function zoom(factor, x = w / 2, y = h / 2) {
     if (!view) return;
+    endBoxSelect();
     const next = Math.max(view.base * 0.5, Math.min(view.base * 42, view.s * factor));
     view.x = x - ((x - view.x) * next) / view.s;
     view.y = y - ((y - view.y) * next) / view.s;
@@ -404,6 +406,7 @@
     redraw();
   }
   function fit() {
+    endBoxSelect();
     clearTip();
     view = fitted();
     redraw();
@@ -462,21 +465,25 @@
     button.setAttribute('aria-pressed', String(active));
     button.innerHTML = icon('Eye', 16) + (active ? 'Restore visibility' : 'Fade on graph');
   }
-  function toggleMark(marks, key, cik, button) {
-    const next = new Set(marks);
-    if (!next.delete(cik)) next.add(cik);
+  function saveMarks(marks, key, next, message) {
     try {
       localStorage.setItem(key, JSON.stringify([...next]));
     } catch {
-      button.textContent = 'Couldn’t save in this browser';
+      message.textContent = 'Couldn’t save in this browser';
       return false;
     }
-    if (next.has(cik)) marks.add(cik);
-    else marks.delete(cik);
+    marks.clear();
+    next.forEach((id) => marks.add(id));
     return true;
+  }
+  function toggleMark(marks, key, id, button) {
+    const next = new Set(marks);
+    if (!next.delete(id)) next.add(id);
+    return saveMarks(marks, key, next, button);
   }
   function select(n) {
     if (!n) return;
+    endBoxSelect();
     selected = n;
     clearTip();
     url();
@@ -687,8 +694,77 @@
   const pointers = new Map();
   let moved = false,
     origin;
+  const boxSelect = $('boxSelect');
+  const selectionBox = $('selectionBox');
+  const selectionStatus = $('selectionStatus');
+  const selectionActions = $('selectionActions');
+  const selecting = () => !selectionActions.hidden;
+  let boxDrag = null;
+  let boxed = [];
+  function showSelection(message) {
+    selectionStatus.textContent = message;
+    $('highlightSelection').disabled = !boxed.length;
+    $('fadeSelection').disabled = !boxed.length;
+    $('restoreSelection').disabled = !boxed.length;
+  }
+  function endBoxSelect() {
+    if (!selecting()) return;
+    boxDrag = null;
+    boxed = [];
+    selectionBox.hidden = selectionActions.hidden = true;
+    boxSelect.setAttribute('aria-pressed', 'false');
+    graph.classList.remove('box-select');
+  }
+  boxSelect.onclick = () => {
+    if (!layout?.nodes.length || pointers.size) return;
+    if (selecting()) return endBoxSelect();
+    closePanel();
+    selectionActions.hidden = false;
+    boxSelect.setAttribute('aria-pressed', 'true');
+    graph.classList.add('box-select');
+    showSelection('Drag a box around companies.');
+  };
+  function drawSelection(e) {
+    const [x, y] = eventXY(e);
+    const [startX, startY] = boxDrag.start;
+    const left = Math.max(0, Math.min(startX, x));
+    const right = Math.min(w, Math.max(startX, x));
+    const top = Math.max(0, Math.min(startY, y));
+    const bottom = Math.min(h, Math.max(startY, y));
+    selectionBox.style.left = left + 'px';
+    selectionBox.style.top = top + 'px';
+    selectionBox.style.width = right - left + 'px';
+    selectionBox.style.height = bottom - top + 'px';
+    selectionBox.hidden = right - left < 4 || bottom - top < 4;
+    return { left, right, top, bottom };
+  }
+  function applySelection(marks, key, field, add) {
+    if (!boxed.length) return;
+    const next = new Set(marks);
+    for (const company of boxed) {
+      if (add) next.add(company[field]);
+      else next.delete(company[field]);
+    }
+    if (!saveMarks(marks, key, next, selectionStatus)) return;
+    updateHint();
+    redraw();
+    endBoxSelect();
+    boxSelect.focus();
+  }
+  $('highlightSelection').onclick = () => applySelection(highlighted, watchKey, 'ticker', true);
+  $('fadeSelection').onclick = () => applySelection(faded, fadeKey, 'cik', true);
+  $('restoreSelection').onclick = () => applySelection(faded, fadeKey, 'cik', false);
   graph.addEventListener('pointerdown', (e) => {
     if (!layout || e.button !== 0) return;
+    if (selecting()) {
+      if (boxDrag) return;
+      graph.setPointerCapture(e.pointerId);
+      boxDrag = { id: e.pointerId, start: eventXY(e) };
+      boxed = [];
+      selectionBox.hidden = true;
+      showSelection('Drag a box around companies.');
+      return;
+    }
     graph.setPointerCapture(e.pointerId);
     clearTip();
     origin = eventXY(e);
@@ -697,6 +773,10 @@
   });
   graph.addEventListener('pointermove', (e) => {
     if (!layout) return;
+    if (selecting()) {
+      if (boxDrag?.id === e.pointerId) drawSelection(e);
+      return;
+    }
     const [x, y] = eventXY(e);
     if (!pointers.has(e.pointerId)) {
       if (e.pointerType !== 'touch') tooltip(x, y);
@@ -717,6 +797,20 @@
     pointers.set(e.pointerId, [x, y]);
   });
   graph.onpointerup = (e) => {
+    if (boxDrag?.id === e.pointerId) {
+      const { left, right, top, bottom } = drawSelection(e);
+      boxDrag = null;
+      if (!selectionBox.hidden) {
+        boxed = layout.nodes
+          .filter((node) => {
+            const [x, y] = point(node);
+            return x >= left && x <= right && y >= top && y <= bottom;
+          })
+          .map((node) => node.company);
+      }
+      showSelection(boxed.length ? fmt(boxed.length) + ' selected' : 'No companies in the box.');
+      return;
+    }
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (!moved) {
@@ -725,7 +819,10 @@
       else closePanel();
     }
   };
-  graph.onpointercancel = (e) => pointers.delete(e.pointerId);
+  graph.onpointercancel = graph.onlostpointercapture = (e) => {
+    if (boxDrag?.id === e.pointerId) endBoxSelect();
+    pointers.delete(e.pointerId);
+  };
   graph.onpointerleave = clearTip;
   graph.addEventListener(
     'wheel',
@@ -746,7 +843,10 @@
   document.onkeydown = (e) => {
     if (!layout || $('dialog').open) return;
     if (e.key === 'Escape') {
-      if (!$('results').hidden) {
+      if (selecting()) {
+        endBoxSelect();
+        boxSelect.focus();
+      } else if (!$('results').hidden) {
         $('results').hidden = true;
         q.blur();
       } else {
