@@ -20,6 +20,35 @@ const market = (() => {
     const venue = venues[company.exchange];
     return (venue ? venue + ':' : '') + company.ticker;
   }
-  return { micro, matches, symbol };
+  function storedList(key) {
+    try {
+      const list = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function bookmarks(companies) {
+    const saved = new Set(storedList('atlas-watch'));
+    const legacyKey = 'atlas-graph-highlights';
+    const legacy = new Set(storedList(legacyKey));
+    const count = legacy.size;
+    for (const company of companies) {
+      if (legacy.delete(company.cik)) saved.add(company.ticker);
+    }
+    if (legacy.size !== count) {
+      try {
+        localStorage.setItem('atlas-watch', JSON.stringify([...saved]));
+        if (legacy.size) localStorage.setItem(legacyKey, JSON.stringify([...legacy]));
+        else localStorage.removeItem(legacyKey);
+      } catch {
+        // The merged bookmarks can still be displayed for this visit.
+      }
+    }
+    return [...saved];
+  }
+
+  return { micro, matches, symbol, storedList, bookmarks };
 })();
 if (typeof module !== 'undefined') module.exports = market;

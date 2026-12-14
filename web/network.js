@@ -39,11 +39,11 @@
   const params = new URLSearchParams(location.search);
   const size = $('size');
   const highlightsOnly = $('highlightsOnly');
-  const highlightKey = 'atlas-graph-highlights';
+  const watchKey = 'atlas-watch';
   const highlightColor = '#ffda6a';
-  const highlighted = new Set(storedList(highlightKey));
+  let highlighted = new Set(market.storedList(watchKey));
   const fadeKey = 'atlas-graph-faded';
-  const faded = new Set(storedList(fadeKey));
+  const faded = new Set(market.storedList(fadeKey));
   highlightsOnly.checked = params.get('highlighted') === '1';
   size.value = ['micro', 'exclude'].includes(params.get('cap')) ? params.get('cap') : '';
   let requireExcerpts = params.get('show') === 'filings';
@@ -67,7 +67,7 @@
   const isSmall = () => innerWidth <= 740;
   const eligible = (c) =>
     market.matches(c, data.ceiling, size.value) &&
-    (!highlightsOnly.checked || highlighted.has(c.cik)) &&
+    (!highlightsOnly.checked || highlighted.has(c.ticker)) &&
     (!sector.value || sector.value === c.sector) &&
     (!$('filings').checked || c.topics.length);
   const eventXY = (e) => {
@@ -150,7 +150,7 @@
     redraw();
   }
   function updateHint() {
-    const visible = layout.nodes.filter((n) => highlighted.has(n.company.cik)).length;
+    const visible = layout.nodes.filter((n) => highlighted.has(n.company.ticker)).length;
     $('hint').textContent = [
       highlightsOnly.checked ? 'Highlighted only' : visible ? visible + ' highlighted' : '',
       sizeLabels[size.value],
@@ -173,7 +173,7 @@
   }
   function render(ctx, W, H, v, exporting) {
     const { nodes, groups, roots, cross, factor } = layout;
-    const marks = highlighted.size ? nodes.filter((n) => highlighted.has(n.company.cik)) : [];
+    const marks = highlighted.size ? nodes.filter((n) => highlighted.has(n.company.ticker)) : [];
     const { s, x, y } = v,
       z = s / v.base;
     const subdued = (n) => faded.has(n?.company?.cik) && (exporting || n !== hover);
@@ -341,7 +341,7 @@
       for (const g of groups)
         for (const n of g.packed) {
           if (focus && (!close.has(n) || focus === n)) continue;
-          if (!highlighted.has(n.company.cik))
+          if (!highlighted.has(n.company.ticker))
             label(n, n.name, exporting ? 13 : 11, false, Math.min(n.r * s, 12) + 10);
         }
     }
@@ -450,31 +450,12 @@
       '</button>'
     );
   }
-  function storedList(key) {
-    try {
-      const list = JSON.parse(localStorage.getItem(key) || '[]');
-      return Array.isArray(list) ? list : [];
-    } catch {
-      return [];
-    }
-  }
-  function bookmark(t) {
-    const active = storedList('atlas-watch').includes(t);
-    return (
-      '<button id="bookmark" aria-label="' +
-      (active ? 'Remove ' + t + ' from' : 'Add ' + t + ' to') +
-      ' watchlist" aria-pressed="' +
-      active +
-      '">' +
-      icon(active ? 'BookmarkCheck' : 'Bookmark', 17) +
-      '</button>'
-    );
-  }
-  function highlightButton(button, cik) {
-    const active = highlighted.has(cik);
+  function bookmarkButton(button, ticker) {
+    const active = highlighted.has(ticker);
     button.setAttribute('aria-pressed', String(active));
-    button.title = active ? 'Remove highlight' : 'Mark this company on the graph';
-    button.innerHTML = icon('Target', 16) + (active ? 'Highlighted' : 'Highlight on graph');
+    button.title = active ? 'Remove bookmark and highlight' : 'Bookmark and highlight on the graph';
+    button.innerHTML = icon(active ? 'BookmarkCheck' : 'Bookmark', 16) +
+      (active ? 'Bookmarked' : 'Bookmark &amp; highlight');
   }
   function fadeButton(button, cik) {
     const active = faded.has(cik);
@@ -507,7 +488,6 @@
       '<h2 style="flex:1">' +
       esc(n.name) +
       '</h2>' +
-      (c ? bookmark(c.ticker) : '') +
       '<button id="closePanel" aria-label="Close details">' +
       icon('X') +
       '</button></div>';
@@ -526,7 +506,7 @@
         head +
         '<p>' +
         esc(c.name) +
-        '</p><div class="node-actions"><button id="highlightCompany" class="highlight-action"></button>' +
+        '</p><div class="node-actions"><button id="bookmark" class="highlight-action"></button>' +
         '<button id="fadeCompany" class="highlight-action"></button></div><dl>' +
         stats
           .filter((r) => r[1])
@@ -562,7 +542,7 @@
           ? 'Loading SEC filing text…'
           : 'StockAtlas has no filing text for this company. Use the SEC filings link above to look for reports.') +
         '</p></div>';
-      highlightButton($('highlightCompany'), c.cik);
+      bookmarkButton($('bookmark'), c.ticker);
       fadeButton($('fadeCompany'), c.cik);
       if (c.topics.length) citations(c);
     } else {
@@ -644,31 +624,18 @@
       redraw();
       return;
     }
-    if (el.id === 'highlightCompany') {
-      const { cik } = selected.company;
-      if (!toggleMark(highlighted, highlightKey, cik, el)) return;
+    if (el.id === 'bookmark') {
+      const { ticker } = selected.company;
+      if (!toggleMark(highlighted, watchKey, ticker, el)) return;
       if (highlightsOnly.checked) {
         refresh();
         highlightsOnly.focus();
       } else {
-        highlightButton(el, cik);
+        bookmarkButton(el, ticker);
         updateHint();
         redraw();
       }
       return;
-    }
-    if (el.id === 'bookmark') {
-      const t = selected.company.ticker,
-        saved = storedList('atlas-watch');
-      try {
-        localStorage.setItem(
-          'atlas-watch',
-          JSON.stringify(saved.includes(t) ? saved.filter((x) => x !== t) : [...saved, t]),
-        );
-        el.outerHTML = bookmark(t);
-      } catch {
-        el.textContent = 'Couldn’t save in this browser';
-      }
     }
     if (el.id === 'closePanel') {
       closePanel();
@@ -895,6 +862,7 @@
     if (!response.ok) throw Error();
     data = await response.json();
     const all = data.companies;
+    highlighted = new Set(market.bookmarks(all));
     const count = all.filter((c) => market.micro(c, data.ceiling)).length;
     for (const s of [...new Set(all.map((c) => c.sector))].sort()) sector.add(new Option(s, s));
     const requested = params.get('sector');
@@ -915,6 +883,17 @@
       ' and companies without a reported value. Exclude microcaps shows only known values of at least $300 million. Filing dates may differ.';
     refresh(t);
   }
+  window.addEventListener('storage', (e) => {
+    if (!data || (e.key !== watchKey && e.key !== null)) return;
+    highlighted = new Set(market.storedList(watchKey));
+    if (highlightsOnly.checked) {
+      refresh(selected?.company?.ticker);
+    } else {
+      if (selected?.company) bookmarkButton($('bookmark'), selected.company.ticker);
+      updateHint();
+      redraw();
+    }
+  });
   start().catch((err) => {
     console.error(err);
     $('total').textContent = 'Couldn’t load the graph. Reload the page to try again.';

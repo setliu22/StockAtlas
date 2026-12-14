@@ -1279,7 +1279,9 @@ async function start() {
       return [];
     }
   }
-  saved = stored('atlas-watch');
+  saved = market
+    .bookmarks(catalog.companies)
+    .filter((t) => typeof t === 'string' && /^[A-Z0-9.-]+$/.test(t));
   picks = stored('atlas-picks').slice(0, 4);
   function reloadLists() {
     saved = stored('atlas-watch');

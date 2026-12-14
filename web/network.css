@@ -830,7 +830,7 @@ body.full header {
 .highlight-action:hover {
   background: var(--hover);
 }
-#highlightCompany[aria-pressed='true'] {
+#bookmark[aria-pressed='true'] {
   border-color: #a8843c;
   color: #ffda6a;
   background: #342b19;

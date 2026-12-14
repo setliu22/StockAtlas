@@ -294,14 +294,14 @@ const assert = require('node:assert/strict');
     await click('#panel .item:has-text("Footwear")');
     await see('#panel .match:has-text("CROX")');
     await see('#panel .match:has-text("WEYS")');
-    // Highlight one microcap and one company above the cutoff, independently of bookmarks.
+    // Bookmarks created outside the graph and old graph highlights both appear here.
+    const xel = companies.find((c) => c.ticker === 'XEL');
+    await p.evaluate((cik) => {
+      localStorage.setItem('atlas-watch', JSON.stringify(['AAME']));
+      localStorage.setItem('atlas-graph-highlights', JSON.stringify([cik]));
+    }, xel.cik);
     await p.goto(base + '/network?company=AAME');
-    await click('#highlightCompany');
-    assert.equal(await p.getAttribute('#highlightCompany', 'aria-pressed'), 'true');
-    await p.fill('#q', 'XEL');
-    await click('#results button');
-    await see('#panel h2:has-text("XEL")');
-    await click('#highlightCompany');
+    await see('#bookmark[aria-pressed="true"]');
     await p.check('#highlightsOnly');
     await graphCount('2');
     await p.waitForFunction(
@@ -330,8 +330,11 @@ const assert = require('node:assert/strict');
     await p.reload();
     assert.ok(await p.isChecked('#highlightsOnly'));
     assert.equal(await p.inputValue('#size'), 'exclude');
-    await see('#highlightCompany[aria-pressed="true"]');
-    await click('#highlightCompany');
+    await see('#bookmark[aria-pressed="true"]');
+    await click('#bookmark');
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-watch'))), [
+      'AAME',
+    ]);
     await graphCount('0');
     await p.selectOption('#size', '');
     await see('#total:has-text("1 company")');
