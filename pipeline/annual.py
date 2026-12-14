@@ -34,7 +34,7 @@ def same_accession(url, href):
     return None
 
 
-def exhibits(document, url, *, index=False):
+def exhibits(document, url, *, index=False, unlabeled=False):
     tree = html.fromstring(document)
     links = tree.xpath(
         '//table[contains(@summary,"Document Format")]//tr[td[starts-with(normalize-space(.),"EX-")]]//a[@href]'
@@ -60,6 +60,10 @@ def exhibits(document, url, *, index=False):
             priority = 1
         elif DISCUSSION.search(signal):
             priority = 2
+        elif unlabeled and link.xpath(
+            'ancestor::tr[1]/td[starts-with(normalize-space(.),"EX-99")]'
+        ):
+            priority = 3
         else:
             continue
         matches[target] = min(priority, matches.get(target, priority))
@@ -77,7 +81,7 @@ def read(client, cik, meta):
     first_readable = None
     seen = set()
 
-    def try_sources(sources):
+    def try_sources(sources, *, check_heading=False):
         nonlocal first_readable
         for source in sources[:6]:
             if source in seen:
@@ -85,6 +89,16 @@ def read(client, cik, meta):
             seen.add(source)
             try:
                 data = primary if source == url else client.get(source)
+                if check_heading:
+                    heading = " ".join(html.fromstring(data).text_content().split())[
+                        :700
+                    ]
+                    if not re.search(
+                        r"annual information form|annual report to shareholders|management.{0,4}\s*discussion",
+                        heading,
+                        re.I,
+                    ):
+                        continue
                 row = archive.parse_document(
                     data.decode("utf-8", "replace"), cik, source, meta["date"]
                 )
@@ -101,10 +115,15 @@ def read(client, cik, meta):
         return row
     index_url = url.rsplit("/", 1)[0] + "/" + meta["accession"] + "-index.htm"
     try:
-        index_sources = exhibits(client.get(index_url), url, index=True)
+        index_doc = client.get(index_url)
+        index_sources = exhibits(index_doc, url, index=True)
+        unlabeled_sources = exhibits(index_doc, url, index=True, unlabeled=True)
     except (ParserError, edgar.EdgarError):
-        index_sources = []
-    row = try_sources(index_sources)
+        index_sources = unlabeled_sources = []
+    row = try_sources(index_sources) or try_sources(
+        [source for source in unlabeled_sources if source not in seen][:4],
+        check_heading=True,
+    )
     if row or first_readable:
         return row or first_readable
     raise ValueError(

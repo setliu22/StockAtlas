@@ -75,6 +75,17 @@ class AnnualExhibits(unittest.TestCase):
         }.__getitem__
         self.assertEqual(annual.read(client, "1", self.meta)["url"], exhibit)
 
+    def test_40f_checks_heading_of_unlabeled_exhibit(self):
+        exhibit = self.base + "ex991.htm"
+        index = self.base + self.meta["accession"] + "-index.htm"
+        client = Mock()
+        client.get.side_effect = {
+            self.meta["url"]: b"<p>Short cover page</p>",
+            index: b'<table summary="Document Format Files"><tr><td>3</td><td>EX-99.1</td><td><a href="ex991.htm">ex991.htm</a></td><td>EX-99.1</td></tr></table>',
+            exhibit: b"<h1>Annual Information Form</h1>" + self.business,
+        }.__getitem__
+        self.assertEqual(annual.read(client, "1", self.meta)["url"], exhibit)
+
 
 class Disclosures(unittest.TestCase):
     def setUp(self):
