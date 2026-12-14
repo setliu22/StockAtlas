@@ -812,3 +812,40 @@ body.full header {
     max-width: none;
   }
 }
+
+.highlight-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+.highlight-action:hover {
+  background: var(--hover);
+}
+.highlight-action[aria-pressed='true'] {
+  border-color: #a8843c;
+  color: #ffda6a;
+  background: #342b19;
+}
+#highlightsFilter {
+  gap: 4px;
+}
+@media (max-width: 740px) {
+  .bar {
+    grid-template-columns: 1fr;
+  }
+  #size {
+    max-width: 100%;
+  }
+  #coverageFilter .prefix {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .switch label {
+    font-size: 11px;
+  }
+}

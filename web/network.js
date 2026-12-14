@@ -38,6 +38,11 @@
     sector = $('sector');
   const params = new URLSearchParams(location.search);
   const size = $('size');
+  const highlightsOnly = $('highlightsOnly');
+  const highlightKey = 'atlas-graph-highlights';
+  const highlightColor = '#ffda6a';
+  const highlighted = new Set(storedList(highlightKey));
+  highlightsOnly.checked = params.get('highlighted') === '1';
   size.value = ['micro', 'exclude'].includes(params.get('cap')) ? params.get('cap') : '';
   let requireExcerpts = params.get('show') === 'filings';
   mode.value = params.get('by') === 'topics' ? 'topics' : 'industry';
@@ -60,6 +65,7 @@
   const isSmall = () => innerWidth <= 740;
   const eligible = (c) =>
     market.matches(c, data.ceiling, size.value) &&
+    (!highlightsOnly.checked || highlighted.has(c.cik)) &&
     (!sector.value || sector.value === c.sector) &&
     (!$('filings').checked || c.topics.length);
   const eventXY = (e) => {
@@ -70,6 +76,7 @@
     const u = new URL(location.href);
     u.search = '';
     if (size.value) u.searchParams.set('cap', size.value);
+    if (highlightsOnly.checked) u.searchParams.set('highlighted', '1');
     if (requireExcerpts) u.searchParams.set('show', 'filings');
     if (mode.value === 'topics') u.searchParams.set('by', 'topics');
     if (sector.value) u.searchParams.set('sector', sector.value);
@@ -116,10 +123,13 @@
     panel.hidden = $('tip').hidden = $('results').hidden = true;
     q.value = '';
     $('error').hidden = !!rows.length;
-    $('error').textContent = 'No matching companies. Try removing a filter or changing the grouping.';
+    $('error').textContent =
+      highlightsOnly.checked && !highlighted.size
+        ? 'No companies highlighted yet. Turn off Highlighted only, then select a company to highlight.'
+        : 'No matching companies. Try removing a filter or changing the grouping.';
     $('total').textContent =
       fmt(rows.length) +
-      ' companies  ·  ' +
+      (rows.length === 1 ? ' company  ·  ' : ' companies  ·  ') +
       fmt(layout.groups.length) +
       (filing ? ' filing topics' : ' industry groups') +
       '  ·  ' +
@@ -129,19 +139,24 @@
           : rows.length + layout.groups.length + layout.cross.length,
       ) +
       ' links';
-    $('hint').textContent =
-      (size.value ? sizeLabels[size.value] + '  ·  ' : '') +
-      (filing
-        ? 'Grouping by topic requires SEC filing text'
-        : 'Color shows sector · Size shows market cap') +
-      '  ·  ' +
-      data.asOf;
+    updateHint();
     if (restore) {
       const n = layout.nodes.find((n) => n.name === restore);
       if (n) select(n);
     }
     url();
     redraw();
+  }
+  function updateHint() {
+    const visible = layout.nodes.filter((n) => highlighted.has(n.company.cik)).length;
+    $('hint').textContent = [
+      highlightsOnly.checked ? 'Highlighted only' : visible ? visible + ' highlighted' : '',
+      sizeLabels[size.value],
+      mode.value === 'topics'
+        ? 'Grouping by topic requires SEC filing text'
+        : 'Color shows sector · Size shows market cap',
+      data.asOf,
+    ].filter(Boolean).join(' · ');
   }
   function redraw() {
     if (frame) return;
@@ -156,6 +171,7 @@
   }
   function render(ctx, W, H, v, exporting) {
     const { nodes, groups, roots, cross, factor } = layout;
+    const marks = highlighted.size ? nodes.filter((n) => highlighted.has(n.company.cik)) : [];
     const { s, x, y } = v,
       z = s / v.base;
     const focus = exporting ? null : hover || selected;
@@ -250,6 +266,12 @@
         ctx.stroke();
       }
     }
+    for (const n of marks) {
+      const [px, py] = pos(n);
+      if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
+      const radius = Math.max(3, Math.min(n.r * s, 12));
+      ring(n, (radius + 5) / s, highlightColor, 1.8);
+    }
     if (focus) {
       const r = focus.company ? Math.min(focus.r * s, 12) : Math.min(factor * 0.8 * s, 15);
       ring(focus, (Math.max(3, r) + 3) / s, 'white', 1.8);
@@ -294,6 +316,10 @@
       ctx.fillText(text, left + width / 2 + (primary ? 6 : 0), t + height / 2 + 0.5);
     }
     if (focus?.company) label(focus, focus.name, 13, true, -24);
+    for (const n of marks) {
+      if (n !== focus)
+        label(n, n.name, exporting ? 15 : 12, false, -Math.min(n.r * s, 12) - 12);
+    }
     if (z < 2.25 && !exporting) {
       for (const n of [...roots].sort((a, b) => b.members.length - a.members.length))
         label(n, n.name, isSmall() ? 10 : 13, true);
@@ -310,7 +336,8 @@
       for (const g of groups)
         for (const n of g.packed) {
           if (focus && (!close.has(n) || focus === n)) continue;
-          label(n, n.name, exporting ? 13 : 11, false, Math.min(n.r * s, 12) + 10);
+          if (!highlighted.has(n.company.cik))
+            label(n, n.name, exporting ? 13 : 11, false, Math.min(n.r * s, 12) + 10);
         }
     }
     return out;
@@ -418,16 +445,16 @@
       '</button>'
     );
   }
-  function bookmarks() {
+  function storedList(key) {
     try {
-      const list = JSON.parse(localStorage.getItem('atlas-watch') || '[]');
+      const list = JSON.parse(localStorage.getItem(key) || '[]');
       return Array.isArray(list) ? list : [];
     } catch {
       return [];
     }
   }
   function bookmark(t) {
-    const active = bookmarks().includes(t);
+    const active = storedList('atlas-watch').includes(t);
     return (
       '<button id="bookmark" aria-label="' +
       (active ? 'Remove ' + t + ' from' : 'Add ' + t + ' to') +
@@ -437,6 +464,12 @@
       icon(active ? 'BookmarkCheck' : 'Bookmark', 17) +
       '</button>'
     );
+  }
+  function highlightButton(button, cik) {
+    const active = highlighted.has(cik);
+    button.setAttribute('aria-pressed', String(active));
+    button.title = active ? 'Remove highlight' : 'Mark this company on the graph';
+    button.innerHTML = icon('Target', 16) + (active ? 'Highlighted' : 'Highlight on graph');
   }
   function select(n) {
     if (!n) return;
@@ -470,7 +503,7 @@
         head +
         '<p>' +
         esc(c.name) +
-        '</p><dl>' +
+        '</p><button id="highlightCompany" class="highlight-action"></button><dl>' +
         stats
           .filter((r) => r[1])
           .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
@@ -505,6 +538,7 @@
           ? 'Loading SEC filing text…'
           : 'StockAtlas has no filing text for this company. Use the SEC filings link above to look for reports.') +
         '</p></div>';
+      highlightButton($('highlightCompany'), c.cik);
       if (c.topics.length) citations(c);
     } else {
       panel.innerHTML =
@@ -578,9 +612,31 @@
   panel.onclick = (e) => {
     const el = e.target.closest('button');
     if (!el) return;
+    if (el.id === 'highlightCompany') {
+      const { cik } = selected.company;
+      const active = highlighted.has(cik);
+      try {
+        const next = active ? [...highlighted].filter((id) => id !== cik) : [...highlighted, cik];
+        localStorage.setItem(highlightKey, JSON.stringify(next));
+      } catch {
+        el.textContent = 'Couldn’t save highlight in this browser';
+        return;
+      }
+      if (active) highlighted.delete(cik);
+      else highlighted.add(cik);
+      if (highlightsOnly.checked) {
+        refresh();
+        highlightsOnly.focus();
+      } else {
+        highlightButton(el, cik);
+        updateHint();
+        redraw();
+      }
+      return;
+    }
     if (el.id === 'bookmark') {
       const t = selected.company.ticker,
-        saved = bookmarks();
+        saved = storedList('atlas-watch');
       try {
         localStorage.setItem(
           'atlas-watch',
@@ -735,7 +791,7 @@
     document.body.classList.toggle('full', !!document.fullscreenElement);
   $('about').onclick = () => $('dialog').showModal();
   $('closeInfo').onclick = () => $('dialog').close();
-  size.onchange = () => refresh();
+  size.onchange = highlightsOnly.onchange = () => refresh(selected?.company?.ticker);
   $('filings').onchange = () => {
     requireExcerpts = $('filings').checked;
     refresh();
@@ -761,6 +817,7 @@
     ctx.font = '600 32px Inter,sans-serif';
     ctx.fillText(
       'StockAtlas   /   ' +
+        (highlightsOnly.checked ? 'Highlighted only   /   ' : '') +
         (sizeLabels[size.value] || 'Market network') +
         '   /   ' +
         (mode.value === 'topics'
@@ -788,6 +845,7 @@
       a.href = URL.createObjectURL(blob);
       a.download =
         'StockAtlas-' +
+        (highlightsOnly.checked ? 'highlighted-' : '') +
         (size.value || 'all') +
         (requireExcerpts && mode.value === 'industry' ? '-excerpts' : '') +
         '-' +

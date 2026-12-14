@@ -294,6 +294,53 @@ const assert = require('node:assert/strict');
     await click('#panel .item:has-text("Footwear")');
     await see('#panel .match:has-text("CROX")');
     await see('#panel .match:has-text("WEYS")');
+    // Highlight one microcap and one company above the cutoff, independently of bookmarks.
+    await p.goto(base + '/network?company=AAME');
+    await click('#highlightCompany');
+    assert.equal(await p.getAttribute('#highlightCompany', 'aria-pressed'), 'true');
+    await p.fill('#q', 'XEL');
+    await click('#results button');
+    await see('#panel h2:has-text("XEL")');
+    await click('#highlightCompany');
+    await p.check('#highlightsOnly');
+    await graphCount('2');
+    await p.waitForFunction(
+      () => {
+        const canvas = document.querySelector('#graph');
+        const rgba = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 0; i < rgba.length; i += 4) {
+          if (rgba[i] === 255 && rgba[i + 1] === 218 && rgba[i + 2] === 106) return true;
+        }
+        return false;
+      },
+      null,
+      { timeout: 3000 },
+    );
+    assert.equal(new URL(p.url()).searchParams.get('highlighted'), '1');
+    await p.selectOption('#size', 'micro');
+    await see('#total:has-text("1 company")');
+    await p.fill('#q', 'AAME');
+    await click('#results button');
+    await see('#panel h2:has-text("AAME")');
+    await p.selectOption('#size', 'exclude');
+    await see('#total:has-text("1 company")');
+    await p.fill('#q', 'XEL');
+    await click('#results button');
+    await see('#panel h2:has-text("XEL")');
+    await p.reload();
+    assert.ok(await p.isChecked('#highlightsOnly'));
+    assert.equal(await p.inputValue('#size'), 'exclude');
+    await see('#highlightCompany[aria-pressed="true"]');
+    await click('#highlightCompany');
+    await graphCount('0');
+    await p.selectOption('#size', '');
+    await see('#total:has-text("1 company")');
+    await p.setViewportSize({ width: 320, height: 750 });
+    assert.ok(
+      await p.locator('#scope').evaluate((el) => el.getBoundingClientRect().right <= innerWidth),
+    );
+    await p.setViewportSize({ width: 1366, height: 840 });
+
     // Hold the catalog request to inspect the first screen after following a graph link.
     let releaseCatalog;
     const catalogGate = new Promise((resolve) => {

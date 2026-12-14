@@ -56,6 +56,9 @@
             </select>
             <i data-i="ChevronDown"></i>
           </label>
+          <label id="highlightsFilter" title="Show only the companies you highlighted">
+            <input id="highlightsOnly" type="checkbox" aria-label="Highlighted only" />Highlighted only
+          </label>
           <label id="coverageFilter"
             ><input id="filings" type="checkbox" /><span
               ><span class="prefix">With </span>SEC filing text</span
@@ -127,6 +130,11 @@
         passages. A mention may refer to a competitor or a risk. Shared topics alone don’t show that
         companies work together. This view requires filing text. Switching back to Industries restores
         your previous filter.
+      </p>
+      <p>
+        Select a company and choose <strong>Highlight on graph</strong> to mark it with a gold ring.
+        <strong>Highlighted only</strong> works with the size and sector filters. Your highlights
+        are saved in this browser.
       </p>
       <p id="dates"></p>
       <p>
