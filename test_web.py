@@ -1,10 +1,11 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from pipeline import classification, store
 from pipeline.extract import extract
-from server import create_app
+from server import Atlas, create_app
 
 
 class IndustryMapping(unittest.TestCase):
@@ -182,17 +183,22 @@ class WebAPI(unittest.TestCase):
         for q, t in [("Apple", "AAPL"), ("GOOG", "GOOGL"), ("NVDA", "NVDA")]:
             results = self.client.get("/api/search", query_string={"q": q}).get_json()
             self.assertEqual(results[0]["ticker"], t)
+            exact = self.client.get("/api/search", query_string={"q": q, "mode": "auto"})
+            self.assertEqual([result["ticker"] for result in exact.get_json()], [t])
         results = self.client.get("/api/search?q=liquid+cooling").get_json()
         self.assertIn("MOD", [r["ticker"] for r in results[:4]])
         self.assertEqual(
             self.client.get("/api/search?q=AI").get_json()[1]["match"]["topic"],
             "Artificial intelligence",
         )
+        self.assertEqual(
+            self.client.get("/api/search?q=zxqwvnotarealcompany&mode=auto").get_json(), []
+        )
 
     def test_semantic(self):
         if not self.client.get("/api/catalog").get_json()["semantic"]:
             self.skipTest("Bundled encoder or embeddings not present")
-        for mode in ("meaning", "hybrid"):
+        for mode in ("meaning", "hybrid", "auto"):
             results = self.client.get(
                 "/api/search?q=liquid+cooling&mode=" + mode
             ).get_json()
@@ -200,7 +206,23 @@ class WebAPI(unittest.TestCase):
             self.assertTrue(
                 all(r["ticker"] == r["match"]["ticker"] for r in results if r["match"])
             )
+        description = self.client.get(
+            "/api/search?q=equipment+that+keeps+servers+cold&mode=auto"
+        ).get_json()
+        self.assertTrue(
+            {"VRT", "MOD"}.intersection(hit["ticker"] for hit in description[:5])
+        )
         self.assertEqual(self.client.get("/api/map").status_code, 404)
+
+    def test_auto_search_falls_back_when_encoder_fails(self):
+        atlas = Mock(live=True, identities={}, edges={})
+        atlas.keyword.return_value = {"MOD": None}
+        atlas.dense.side_effect = RuntimeError("Encoder stopped")
+        self.assertEqual(
+            Atlas.search(atlas, "liquid cooling", "auto"),
+            [{"ticker": "MOD", "match": None, "kind": "keyword"}],
+        )
+        atlas.dense.assert_called_once_with("liquid cooling")
 
     def test_peer_scoring(self):
         for ticker in ("NVDA", "LMT", "XEL", "AAME", "AI"):

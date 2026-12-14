@@ -115,7 +115,7 @@ class Atlas:
         self.peers = PeerIndex(self)
         self.dense = lru_cache(maxsize=96)(self._dense)
 
-    def keyword(self, query):
+    def keyword(self, query, *, partial=True):
         words = re.findall(r"[\w]+", query.lower())
         skip = set(
             "which companies company who that from the a an are is in indirectly benefit benefits increased demand for of and or to do does make makes".split()
@@ -133,7 +133,7 @@ class Atlas:
             clauses = ['"' + w + '"' + ("*" if len(w) > 2 else "") for w in terms[:20]]
             expressions = [" OR ".join(clauses)]
             if len(clauses) > 1 and exact not in ("AI", "GPU"):
-                expressions.insert(0, " AND ".join(clauses))
+                expressions = [" AND ".join(clauses)] + (expressions if partial else [])
             db = store.connect(self.path)
             try:
                 for expr in expressions:
@@ -212,13 +212,27 @@ class Atlas:
         return hits
 
     def search(self, query, mode):
-        lexical = self.keyword(query) if mode != "meaning" else {}
-        identity = query.upper() in self.identities
-        dense = (
-            self.dense(query)
-            if mode == "meaning" or (mode == "hybrid" and not identity)
-            else {}
-        )
+        automatic = mode == "auto"
+        exact = query.upper()
+        identities = self.identities.get(exact, ())
+        if automatic and identities:
+            return [
+                dict(ticker=t, match=None, kind="keyword")
+                for t in sorted(identities, key=lambda t: t != exact)
+            ]
+        lexical = self.keyword(query, partial=not automatic) if mode != "meaning" else {}
+        dense = {}
+        phrase = automatic and len(re.findall(r"[\w]+", query)) > 1
+        if mode == "meaning" or (mode == "hybrid" and not identities):
+            dense = self.dense(query)
+        elif phrase:
+            if self.live:
+                try:
+                    dense = self.dense(query)
+                except (RuntimeError, OSError, ValueError):
+                    pass
+            if not lexical and not dense:
+                lexical = self.keyword(query)
         scores = defaultdict(float)
         for ranking in (lexical, dense):
             for i, t in enumerate(ranking):
@@ -332,7 +346,7 @@ def create_app(path=store.DB):
     def search():
         q = request.args.get("q", "").strip()
         mode = request.args.get("mode", "keyword")
-        if mode not in ("keyword", "meaning", "hybrid") or not 1 <= len(q) <= 300:
+        if mode not in ("auto", "keyword", "meaning", "hybrid") or not 1 <= len(q) <= 300:
             return jsonify(
                 error="Enter a search of 1 to 300 characters and a valid search mode."
             ), 400
@@ -340,7 +354,7 @@ def create_app(path=store.DB):
             return jsonify(atlas.search(q, mode))
         except (RuntimeError, OSError):
             return jsonify(
-                error="Search by meaning is unavailable. Choose Keywords to search by name, ticker or topic."
+                error="Search by meaning is unavailable. Use keyword search or try again."
             ), 503
 
     @app.get("/healthz")

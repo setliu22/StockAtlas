@@ -11,7 +11,7 @@ Open [StockAtlas](http://127.0.0.1:8765/). The local development server binds to
 
 ## Trace business links
 
-Open [the nuclear energy example](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO) or select **Business links** in the search box. You can also choose **Trace business links** on a company profile. Each step shows the reporting company, the named counterparty, the filing date, a passage and the original SEC link. The URL preserves the query, filters and selected destination.
+Open [the nuclear energy example](https://stockatlas.onrender.com/?trace=nuclear+energy&range=indirect&result=CRDO) or choose **Trace business links** on a company profile. Each step shows the reporting company, the named counterparty, the filing date, a passage and the original SEC link. The URL preserves the query, filters and selected destination.
 
 - Search for **nuclear energy** and choose **2–3 steps**. Select **CRDO**. Constellation reports a power purchase agreement with Microsoft. Credo describes working with Microsoft on networking technology. Those are two separate disclosures. The filings do not say that nuclear demand drives Credo’s sales.
 - Search for **WMT** and follow **Suppliers** to find companies that report selling to Walmart. **Customers** follows the opposite direction. Selecting **All links** also includes collaborations and agreements whose wording alone does not establish buyer and seller roles.
@@ -81,12 +81,8 @@ The relationship benchmark varies the traversal limit over seven development que
 
 ### Search the directory
 
-| Search method | What it finds |
-| --- | --- |
-| Keywords | Names, tickers, industries and words in SEC filings. Try **liquid cooling**. |
-| Meaning | Passages similar to a description, even if the words differ. Try **equipment that keeps servers cold**. |
-| Combined | Companies found by keyword or meaning. Exact company names and tickers come first. |
-| Related | Other companies that share a filing topic with a top keyword result. Open a result to see the passages linking the two companies. |
+- **Companies** returns direct matches for exact names and tickers. For a phrase, it looks for passages containing the search terms and uses the local language model, when available, to find passages with similar meaning. Try **liquid cooling** or **equipment that keeps servers cold**.
+- **Related companies** finds other companies that share a filing topic with a top keyword result. Open a result to read both passages.
 
 ### Trace topics, save companies and compare
 

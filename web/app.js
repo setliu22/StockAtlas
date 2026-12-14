@@ -48,7 +48,7 @@ const state = {
 
   sector: '',
   scope: '',
-  mode: 'keyword',
+  mode: 'companies',
 
   micro: false,
   filings: false,
@@ -618,6 +618,8 @@ function hidePops() {
 function clearSearch() {
   queryId++;
   clearTimeout(timer);
+  state.mode = 'companies';
+  searchRows = [];
   $('q').value = '';
   $('results').hidden = true;
   document.querySelector('.query label kbd').hidden = false;
@@ -705,25 +707,6 @@ function traceDialog(hit) {
   );
 }
 
-const searchModes = {
-  relationships: [
-    'Business links',
-    'Trace companies named in annual reports. Start with a ticker or words from a filing. Select a result to check each step.',
-  ],
-  keyword: ['Keywords', 'Find names, tickers, industries or words in SEC filings.'],
-  hybrid: [
-    'Combined',
-    'Search by keyword and by meaning. Exact company names and tickers go first.',
-  ],
-  meaning: [
-    'Meaning',
-    'Describe a product or activity. StockAtlas finds filing passages with similar meaning, even when the words differ.',
-  ],
-  indirect: [
-    'Related',
-    'Find other companies that share a filing topic with a top keyword match. Select a result to see the link.',
-  ],
-};
 function search() {
   if (!catalog) return;
   const q = $('q').value.trim(),
@@ -735,18 +718,23 @@ function search() {
   $('results').hidden = false;
   document.querySelector('.query label kbd').hidden = !!q;
   document.querySelector('[data-action="clear"]').hidden = !q;
-  const modes = catalog.semantic
-    ? ['keyword', 'hybrid', 'meaning', 'indirect']
-    : ['keyword', 'indirect'];
-  modes.push('relationships');
+  const tracing = state.mode === 'relationships';
+  const related = state.mode === 'indirect';
   $('results').innerHTML =
-    `<div class="modes" role="group" aria-label="Search method">${modes.map((k) => `<button data-mode="${k}" aria-pressed="${state.mode === k}" class="${state.mode === k ? 'on' : ''}">${searchModes[k][0]}</button>`).join('')}</div>
-    <p class="searchHelp">${searchModes[state.mode][1]}</p>${state.mode === 'relationships' ? traceControls() : ''}<div id="matches" aria-live="polite"></div>`;
+    (tracing
+      ? `<div class="modes"><button data-mode="companies">Back to company search</button></div>
+         <p class="searchHelp">Business links named in annual reports</p>${traceControls()}`
+      : `<div class="modes" role="group" aria-label="Search results">
+           <button data-mode="companies" aria-pressed="${!related}" class="${related ? '' : 'on'}">Companies</button>
+           <button data-mode="indirect" aria-pressed="${related}" class="${related ? 'on' : ''}">Related companies</button>
+         </div>
+         ${related ? '<p class="searchHelp">These companies share a filing topic with a search match.</p>' : ''}`) +
+    '<div id="matches" aria-live="polite"></div>';
   searchRows = [];
   if (!q) {
     $('matches').innerHTML =
       '<small>Try a search</small>' +
-      (state.mode === 'relationships'
+      (tracing
         ? ['Nuclear energy', 'MSFT', 'WMT', 'NVDA']
         : [
             'Data center cooling',
@@ -771,15 +759,14 @@ function search() {
   $('matches').innerHTML = '<p>Searching…</p>';
   timer = setTimeout(async () => {
     try {
-      if (state.mode === 'relationships') return await findRelationships(q, id);
+      if (tracing) return await findRelationships(q, id);
       const list = await get(
-        (state.mode === 'indirect' ? 'discover?' : 'search?') +
-          new URLSearchParams({ q, mode: state.mode }),
+        (related ? 'discover?' : 'search?mode=auto&') + new URLSearchParams({ q }),
       );
       if (id !== queryId) return;
       searchRows = list.slice(0, 40);
       $('matches').innerHTML =
-        (q.toUpperCase() === 'AI' && ['hybrid', 'keyword'].includes(state.mode)
+        (q.toUpperCase() === 'AI' && !related
           ? '<button class="suggest" data-browse="Artificial intelligence">' +
             icon('FileSearch', 16) +
             'See companies that mention artificial intelligence</button>'
@@ -803,7 +790,9 @@ function search() {
               esc(
                 via
                   ? 'via ' + via + ' · ' + topic
-                  : match?.topic || (kind === 'keyword' ? 'Company details' : 'Similar wording'),
+                  : match
+                    ? (kind === 'meaning' ? 'Similar passage · ' : 'Filing · ') + match.topic
+                    : 'Company details',
               ) +
               '</small></button>',
           )
@@ -816,7 +805,7 @@ function search() {
 $('q').oninput = search;
 $('q').onfocus = search;
 $('q').onkeydown = (e) => {
-  if (e.key === 'Enter' && ['keyword', 'hybrid'].includes(state.mode)) {
+  if (e.key === 'Enter' && state.mode === 'companies') {
     const t = $('q').value.trim().toUpperCase();
     if (Object.hasOwn(companies, t)) {
       $('q').blur();
@@ -1081,9 +1070,7 @@ function sources() {
  <p>StockAtlas uses selected passages from annual reports filed with the U.S. Securities and Exchange Commission (SEC) on Forms 10-K, 20-F and 40-F. “With SEC filing text” means we have at least one passage for that company. Some companies have reports on SEC.gov that we haven’t included.</p>
  <p>Reviewers checked ${catalog.reviewed} activities against the filings. StockAtlas found the remaining passages by matching words in sections of reports from a <a href="https://huggingface.co/datasets/juand-r/ai-sec-10k-filings-since-2020" target="_blank" rel="noopener">filing archive</a>. A company may mention a competitor or a risk. Open the report to check the context. FY refers to the fiscal year covered by the report.</p>
  <h3>Business links</h3><p>This search uses a separate, larger collection of annual report excerpts. StockAtlas matches a named company to phrases about sales, sourcing, agreements, collaboration or dependence. The latest available report per filer supplies the links at the date you select. A missing link can reflect limited filing coverage. Only explicit supplier, customer and dependency matches enter directional searches.</p>
- <h3>Search methods</h3>${Object.values(searchModes)
-   .map(([label, description]) => `<p><b>${label}</b> · ${description}</p>`)
-   .join('')}
+ <h3>Search</h3><p>Company search matches names, tickers, industries and SEC filing text. When available, it also looks for passages with similar meaning. Related companies share a filing topic with a search match.</p>
  <details><summary>How similarity scores work</summary>${methodology()}</details>
  <p>The directory includes ${fmt(catalog.addedCompanies)} companies automatically added from SEC exchange listings. Their market cap and filing excerpts can be unavailable.</p>
  <p>Watchlists and comparisons stay in this browser. Opening Price charts loads the displayed symbols from TradingView. Prices may be delayed. Company marks belong to their owners. <a href="https://github.com/davidepalazzo/ticker-logos" target="_blank" rel="noopener">Logo collection</a>.</p>`,
@@ -1201,8 +1188,11 @@ document.addEventListener('click', (e) => {
   if (d.mode || d.query) {
     if (d.mode) state.mode = d.mode;
     if (d.query) $('q').value = d.query;
-    $('q').focus();
-    search();
+    if (d.mode && b.closest('.modes')) {
+      search();
+      $('results').querySelector(`[data-mode="${d.mode}"]`)?.focus();
+    } else if (document.activeElement === $('q')) search();
+    else $('q').focus();
   }
   if (d.hit !== undefined) chooseHit(searchRows[+d.hit]);
   if (d.remove) {
@@ -1249,7 +1239,6 @@ async function start() {
   catalog = await get('catalog');
   $('q').disabled = false;
   $('q').placeholder = 'Company, ticker or topic…';
-  if (catalog.semantic) state.mode = 'hybrid';
   companies = Object.fromEntries(catalog.companies.map((c) => [c.ticker, c]));
   function stored(k) {
     try {
