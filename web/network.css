@@ -365,8 +365,8 @@ select option {
 #selectionBox {
   position: absolute;
   pointer-events: none;
-  border: 1px solid #9cbaff;
-  background: #7da4ff29;
+  border: 1px solid #6ee7f9;
+  background: #6ee7f912;
 }
 #selectionActions {
   position: absolute;

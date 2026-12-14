@@ -392,19 +392,37 @@ const assert = require('node:assert/strict');
     await see('#total:has-text("companies")');
     const utilitiesCount = Number((await p.textContent('#total')).match(/^[\d,]+/)[0].replaceAll(',', ''));
     assert.ok(utilitiesCount > 1);
-    const boxCompanies = async () => {
+    await p.evaluate(() => {
+      const ctx = document.querySelector('#graph').getContext('2d');
+      const fillRect = ctx.fillRect.bind(ctx);
+      const stroke = ctx.stroke.bind(ctx);
+      ctx.fillRect = (...args) => {
+        window.selectionRings = 0;
+        return fillRect(...args);
+      };
+      ctx.stroke = (...args) => {
+        if (ctx.strokeStyle === '#6ee7f9') window.selectionRings++;
+        return stroke(...args);
+      };
+    });
+    const boxCompanies = async ({ checkPreview = false } = {}) => {
       await click('#boxSelect');
       const graphBounds = await p.locator('#graph').boundingBox();
       const filterBounds = await p.locator('.bar').boundingBox();
       await p.mouse.move(graphBounds.x + 2, filterBounds.y + filterBounds.height + 2);
       await p.mouse.down();
       await p.mouse.move(graphBounds.x + graphBounds.width - 2, graphBounds.y + graphBounds.height - 34, { steps: 5 });
+      if (checkPreview) {
+        await p.waitForFunction((count) => window.selectionRings === count, utilitiesCount);
+      }
       await p.mouse.up();
       await see('#selectionStatus:has-text("' + utilitiesCount + ' selected")');
     };
-    await boxCompanies();
+    await boxCompanies({ checkPreview: true });
+    assert.equal(await p.evaluate(() => window.selectionRings), utilitiesCount);
     await p.keyboard.press('Escape');
     assert.equal(await p.getAttribute('#boxSelect', 'aria-pressed'), 'false');
+    await p.waitForFunction(() => window.selectionRings === 0);
     await boxCompanies();
     await click('#highlightSelection');
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('atlas-watch')));

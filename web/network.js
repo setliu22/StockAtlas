@@ -41,6 +41,7 @@
   const highlightsOnly = $('highlightsOnly');
   const watchKey = 'atlas-watch';
   const highlightColor = '#ffda6a';
+  const selectionColor = '#6ee7f9';
   let highlighted = new Set(market.storedList(watchKey));
   const fadeKey = 'atlas-graph-faded';
   const faded = new Set(market.storedList(fadeKey));
@@ -276,6 +277,12 @@
       if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
       const radius = Math.max(3, Math.min(n.r * s, 12));
       ring(n, (radius + 5) / s, highlightColor, 1.8);
+    }
+    if (!exporting) {
+      for (const n of boxed) {
+        const radius = Math.max(3, Math.min(n.r * s, 12));
+        ring(n, (radius + 2) / s, selectionColor, 1.8);
+      }
     }
     if (focus) {
       const r = focus.company ? Math.min(focus.r * s, 12) : Math.min(factor * 0.8 * s, 15);
@@ -714,6 +721,7 @@
     selectionBox.hidden = selectionActions.hidden = true;
     boxSelect.setAttribute('aria-pressed', 'false');
     graph.classList.remove('box-select');
+    redraw();
   }
   boxSelect.onclick = () => {
     if (!layout?.nodes.length || pointers.size) return;
@@ -736,12 +744,18 @@
     selectionBox.style.width = right - left + 'px';
     selectionBox.style.height = bottom - top + 'px';
     selectionBox.hidden = right - left < 4 || bottom - top < 4;
-    return { left, right, top, bottom };
+    boxed = selectionBox.hidden
+      ? []
+      : layout.nodes.filter((node) => {
+          const [x, y] = point(node);
+          return x >= left && x <= right && y >= top && y <= bottom;
+        });
+    redraw();
   }
   function applySelection(marks, key, field, add) {
     if (!boxed.length) return;
     const next = new Set(marks);
-    for (const company of boxed) {
+    for (const { company } of boxed) {
       if (add) next.add(company[field]);
       else next.delete(company[field]);
     }
@@ -763,6 +777,7 @@
       boxed = [];
       selectionBox.hidden = true;
       showSelection('Drag a box around companies.');
+      redraw();
       return;
     }
     graph.setPointerCapture(e.pointerId);
@@ -798,16 +813,8 @@
   });
   graph.onpointerup = (e) => {
     if (boxDrag?.id === e.pointerId) {
-      const { left, right, top, bottom } = drawSelection(e);
+      drawSelection(e);
       boxDrag = null;
-      if (!selectionBox.hidden) {
-        boxed = layout.nodes
-          .filter((node) => {
-            const [x, y] = point(node);
-            return x >= left && x <= right && y >= top && y <= bottom;
-          })
-          .map((node) => node.company);
-      }
       showSelection(boxed.length ? fmt(boxed.length) + ' selected' : 'No companies in the box.');
       return;
     }
