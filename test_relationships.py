@@ -70,7 +70,7 @@ class AnnualExhibits(unittest.TestCase):
         client = Mock()
         client.get.side_effect = {
             self.meta["url"]: b"<p>Short cover page</p>",
-            index: b'<table summary="Document Format Files"><tr><td>1</td><td>Annual Information Form</td><td><a href="exhibit.htm">exhibit.htm</a></td><td>EX-99.1</td></tr></table>',
+            index: b'<table summary="Document Format Files"><tr><td>1</td><td>Annual Information Form</td><td><a href="exhibit.htm">exhibit.htm</a></td><td>EX-1</td></tr></table>',
             exhibit: self.business,
         }.__getitem__
         self.assertEqual(annual.read(client, "1", self.meta)["url"], exhibit)

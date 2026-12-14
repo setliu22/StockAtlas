@@ -37,7 +37,7 @@ def same_accession(url, href):
 def exhibits(document, url, *, index=False):
     tree = html.fromstring(document)
     links = tree.xpath(
-        '//table[contains(@summary,"Document Format")]//tr[td[starts-with(normalize-space(.),"EX-99")]]//a[@href]'
+        '//table[contains(@summary,"Document Format")]//tr[td[starts-with(normalize-space(.),"EX-")]]//a[@href]'
         if index
         else "//a[@href]"
     )
