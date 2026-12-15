@@ -165,6 +165,43 @@ class WebAPI(unittest.TestCase):
             self.assertIn("industry", peers[peer]["fields"])
             self.assertFalse({"CDTG", "DXST"}.intersection(peers))
 
+    def test_all_graph_classifications_use_catalog_taxonomy(self):
+        graph = self.client.get("/api/network").get_json()["companies"]
+        catalog = self.client.get("/api/catalog").get_json()["companies"]
+        self.assertEqual(len(graph), len({r["cik"] for r in graph}))
+        self.assertEqual(len(graph), len({r["ticker"] for r in graph}))
+        fields = ("sector", "industry", "classificationSource", "classificationUrl")
+        expected = {r["cik"]: tuple(r.get(k) for k in fields) for r in catalog}
+        actual = {r["cik"]: tuple(r.get(k) for k in fields) for r in graph}
+        self.assertEqual(actual, expected)
+        for r in graph:
+            self.assertEqual(
+                classification.SECTORS.get(r["industry"]),
+                r["sector"],
+                r["ticker"],
+            )
+            source = r["classificationSource"]
+            if source.startswith("SEC SIC "):
+                self.assertEqual(classification.BY_SIC[source.split()[-1]], r["industry"])
+            elif source == "SEC filing review":
+                self.assertEqual(
+                    classification.REVIEWED[r["cik"]],
+                    (r["industry"], r["classificationUrl"]),
+                )
+
+    def test_audited_groups_have_actual_peers(self):
+        graph = {
+            r["ticker"]: r["industry"]
+            for r in self.client.get("/api/network").get_json()["companies"]
+        }
+        for industry, tickers in (
+            ("Commercial Furniture & Fixtures", ("MLKN", "HNI", "VIRC")),
+            ("Wholesale Distributors", ("POOL", "CENT", "HYFM", "FERG")),
+            ("Nuclear Energy Development", ("IMSR", "NKLR", "NWCL", "SMR", "XE", "OKLO")),
+            ("Media & Publishing", ("ZD", "TTGT", "EDUC")),
+        ):
+            self.assertEqual({graph[t] for t in tickers}, {industry})
+
     def test_packaged_directory_contains_verified_listings(self):
         catalog = self.client.get("/api/catalog").get_json()
         companies = {c["ticker"]: c for c in catalog["companies"]}

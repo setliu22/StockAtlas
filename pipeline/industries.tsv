@@ -26,7 +26,7 @@ Consumer Discretionary	Hotels, Travel & Leisure	7000 7011 7948 7990 7997	Casinos
 Consumer Discretionary	Household Durables	2273 2510 2511 3630 3634 3651 3861	Consumer Electronics|Household Appliances
 Consumer Discretionary	Leisure Products	3942 3944 3949	Leisure Products
 Consumer Discretionary	Restaurants	5810 5812	Restaurants
-Consumer Discretionary	Specialty Retail	5090 5190 5731 5734 5900 5940 5944 5945 5990	Computer & Electronics Retail|Other Specialty Retail|Distributors
+Consumer Discretionary	Specialty Retail	5731 5734 5900 5940 5944 5945 5990	Computer & Electronics Retail|Other Specialty Retail|Distributors
 Consumer Staples	Agriculture	100 200 700 900 5150	Agricultural Products & Services
 Consumer Staples	Beverages	2080 2082 2086 5180	Distillers & Vintners|Soft Drinks & Non-alcoholic Beverages
 Consumer Staples	Food Distributors	5140 5141	Food Distributors
@@ -60,7 +60,8 @@ Health Care	Pharmaceuticals	2833 2834	Pharmaceuticals
 Industrials	Aerospace & Defense	3480 3720 3721 3724 3728 3760 3812	Aerospace & Defense
 Industrials	Airlines	4512 4522	Passenger Airlines
 Industrials	Building Products & HVAC	2430 3430 3433 3442 3585	Building Products|Thermal management and cooling
-Industrials	Business Support Services	2520 2522 2531 2540 2750 2761 2780 7330 7340 7350 7359 7380 7381 7389 7600 8744	Data Processing & Outsourced Services|Diversified Support Services
+Industrials	Business Support Services	2750 2761 2780 7330 7340 7350 7359 7380 7381 7389 7600 8744	Data Processing & Outsourced Services|Diversified Support Services
+Industrials	Commercial Furniture & Fixtures	2520 2522 2531 2540
 Industrials	Electrical Equipment	3357 3600 3613 3620 3621 3640 3690	Electrical Components & Equipment|Heavy Electrical Equipment
 Industrials	Engineering & Construction	1540 1600 1623 1700 1731 8711	Construction & Engineering
 Industrials	Environmental Services	4950 4953 4955	Environmental & Facilities Services
@@ -71,7 +72,7 @@ Industrials	Machinery & Industrial Equipment	3050 3060 3080 3086 3089 3420 3440 
 Industrials	Marine Transportation	4400 4412
 Industrials	Professional Services	8111 8700 8734 8741 8742	Research & Consulting Services
 Industrials	Staffing & Human Resources	7361 7363	Human Resource & Employment Services
-Industrials	Wholesale Distributors	5000 5030 5031 5040 5050 5051 5063 5064 5070 5072 5080 5084 5099	Trading Companies & Distributors
+Industrials	Wholesale Distributors	5000 5030 5031 5040 5050 5051 5063 5064 5070 5072 5080 5084 5090 5099 5190	Trading Companies & Distributors
 Real Estate	Real Estate Investment Trusts	6798	Data Center REITs|Health Care REITs|Hotel & Resort REITs|Industrial REITs|Multi-Family Residential REITs|Office REITs|Other Specialized REITs|Retail REITs|Self-Storage REITs|Single-Family Residential REITs|Telecom Tower REITs|Timber REITs
 Real Estate	Real Estate Services & Development	6500 6510 6512 6513 6519 6531 6552	Real Estate Services
 Technology	Communications Equipment	3576 3661 3663 3669	Communications Equipment
