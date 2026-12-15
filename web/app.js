@@ -341,6 +341,12 @@ function renderDetail({ company: c, evidence }) {
     <div class="actions">${btn('pick', icon('GitCompareArrows', 16) + 'Compare', 'primary')}
     <a class="outline" href="/network?company=${t}&amp;from=${t}">${icon('Network', 16)}View graph</a></div>
     ${market.priceChart(c, true)}
+    <div class="company-notes">
+      <label for="companyNotes">Investment notes</label>
+      <textarea id="companyNotes" rows="3" aria-describedby="notesStatus"
+        placeholder="What makes this company worth a closer look?"></textarea>
+      <small id="notesStatus" role="status">Saved in this browser</small>
+    </div>
     <div class="bio"><dl>${facts
       .filter((x) => x[1])
       .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
@@ -365,6 +371,23 @@ function renderDetail({ company: c, evidence }) {
           ? `<p class="note">We found an annual report from ${esc(c.filings.at(-1).period)}. No passages matched our topics.</p>${source(c.filings.at(-1))}`
           : '<p class="note">We haven’t indexed an annual report for this company. Check SEC.gov for filings.</p>'
     }`;
+  const notes = $('companyNotes');
+  const status = $('notesStatus');
+  const key = 'atlas-note:' + c.cik;
+  try {
+    notes.value = localStorage.getItem(key) || '';
+  } catch {
+    status.textContent = 'Browser storage is unavailable';
+  }
+  notes.oninput = () => {
+    try {
+      if (notes.value) localStorage.setItem(key, notes.value);
+      else localStorage.removeItem(key);
+      status.textContent = 'Saved in this browser';
+    } catch {
+      status.textContent = 'Note could not be saved';
+    }
+  };
 }
 function showEvidence(topic = '', id) {
   const rows = details
