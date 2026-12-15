@@ -506,26 +506,16 @@
       icon('X') +
       '</button></div>';
     if (c) {
-      const stats = [
-        ['Market cap', money(c.cap)],
-        ['Added from SEC', c.added],
-        ['Sector', c.sector],
-        ['Industry', c.industry],
-        ['Based on', c.classificationSource],
-        ['Exchange', c.exchange],
-        ['Country', c.country],
-        ['Other tickers', c.aliases.join(', ')],
-      ];
       panel.innerHTML =
         head +
         '<p>' +
         esc(c.name) +
         '</p><div class="node-actions"><button id="bookmark" class="highlight-action"></button>' +
         '<button id="fadeCompany" class="highlight-action"></button></div>' +
+        market.noteEditor +
         market.priceChart(c, true) +
         '<dl>' +
-        stats
-          .filter((r) => r[1])
+        market.companyFacts(c, money)
           .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
           .join('') +
         '</dl>' +
@@ -558,6 +548,7 @@
           ? 'Loading SEC filing text…'
           : 'StockAtlas has no filing text for this company. Use the SEC filings link above to look for reports.') +
         '</p></div>';
+      market.bindNoteEditor(panel, c);
       bookmarkButton($('bookmark'), c.ticker);
       fadeButton($('fadeCompany'), c.cik);
       if (c.topics.length) citations(c);
@@ -603,7 +594,7 @@
       if (!response.ok) throw Error();
       const rows = await response.json();
       el.innerHTML =
-        '<h3>SEC filing passages</h3>' +
+        '<h3>SEC filing passages <span>' + fmt(rows.length) + '</span></h3>' +
         rows
           .map(
             (r) =>

@@ -59,3 +59,41 @@
   font-size: 12px;
   text-align: center;
 }
+
+.company-notes {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 14px 0;
+  display: grid;
+  gap: 7px;
+}
+.company-notes label {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.company-notes textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 9px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.company-notes textarea::placeholder,
+.company-notes small {
+  color: var(--muted);
+}
+.company-notes textarea:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

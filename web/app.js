@@ -318,16 +318,6 @@ async function refresh(hit) {
 }
 function renderDetail({ company: c, evidence }) {
   const t = c.ticker;
-  const facts = [
-    ['Market cap', money(c.cap)],
-    ['Added from SEC', c.added],
-    ['Sector', c.sector],
-    ['Industry', c.industry],
-    ['Based on', c.classificationSource],
-    ['Subindustry', c.subindustry !== c.industry ? c.subindustry : ''],
-    [c.location ? 'Headquarters' : 'Country', c.location || c.country],
-    ['Other tickers', c.aliases],
-  ];
   const links =
     '<a class="source" target="_blank" rel="noopener" href="https://www.sec.gov/edgar/browse/?CIK=' +
     c.cik +
@@ -340,15 +330,9 @@ function renderDetail({ company: c, evidence }) {
     <button class="phoneFacts" data-action="facts">${esc([money(c.cap), c.industry].join(' · '))}${icon('ChevronRight', 14)}</button>
     <div class="actions">${btn('pick', icon('GitCompareArrows', 16) + 'Compare', 'primary')}
     <a class="outline" href="/network?company=${t}&amp;from=${t}">${icon('Network', 16)}View graph</a></div>
+    ${market.noteEditor}
     ${market.priceChart(c, true)}
-    <div class="company-notes">
-      <label for="companyNotes">Investment notes</label>
-      <textarea id="companyNotes" rows="3" aria-describedby="notesStatus"
-        placeholder="What makes this company worth a closer look?"></textarea>
-      <small id="notesStatus" role="status">Saved in this browser</small>
-    </div>
-    <div class="bio"><dl>${facts
-      .filter((x) => x[1])
+    <div class="bio"><dl>${market.companyFacts(c, money)
       .map(([k, v]) => '<dt>' + k + '</dt><dd>' + esc(v) + '</dd>')
       .join('')}</dl>
     ${c.classificationUrl ? `<a class="source" href="${esc(c.classificationUrl)}" target="_blank" rel="noopener">Classification filing ${icon('ArrowUpRight', 14)}</a>` : ''}
@@ -371,23 +355,7 @@ function renderDetail({ company: c, evidence }) {
           ? `<p class="note">We found an annual report from ${esc(c.filings.at(-1).period)}. No passages matched our topics.</p>${source(c.filings.at(-1))}`
           : '<p class="note">We haven’t indexed an annual report for this company. Check SEC.gov for filings.</p>'
     }`;
-  const notes = $('companyNotes');
-  const status = $('notesStatus');
-  const key = 'atlas-note:' + c.cik;
-  try {
-    notes.value = localStorage.getItem(key) || '';
-  } catch {
-    status.textContent = 'Browser storage is unavailable';
-  }
-  notes.oninput = () => {
-    try {
-      if (notes.value) localStorage.setItem(key, notes.value);
-      else localStorage.removeItem(key);
-      status.textContent = 'Saved in this browser';
-    } catch {
-      status.textContent = 'Note could not be saved';
-    }
-  };
+  market.bindNoteEditor($('detail'), c);
 }
 function showEvidence(topic = '', id) {
   const rows = details
@@ -417,7 +385,7 @@ function reason(r) {
       : 'No filing topics in common';
   return `<span class="reason"><b title="${esc(title)}">${esc(title)}</b><small class="${r.evidence ? '' : 'industryOnly'}">${esc(line)}</small></span>`;
 }
-function resultRow(r, index, research) {
+function resultRow(r, index, research, watch) {
   const t = r.ticker,
     c = companies[t];
   return `<div class="entry">
@@ -428,11 +396,16 @@ function resultRow(r, index, research) {
       ? `<button class="why" data-why="${t}" aria-label="Why ${t} scores ${r.score} out of 100 for similarity to ${state.t}"><span class="score">${r.score}<span class="track"><i style="width:${r.score}%"></i></span></span>${reason(r)}${icon('ChevronRight', 16)}</button>`
       : `<div class="reason"><b>${esc(c.sector)}</b><small>${esc(c.industry)}</small></div><span class="amount">${money(c.cap)}</span><span class="count">${c.topics.length || '—'}</span>`
   }
-  ${savedButton(t)}</div>`;
+  ${savedButton(t)}${watch ? market.noteSummary(c) : ''}</div>`;
 }
 function priceCard(c) {
   return `<article class="priceCard">
     <div class="chartHeader"><button class="company" data-company="${c.ticker}" title="Research ${esc(c.name)}">${identity(c.ticker)}</button>${savedButton(c.ticker)}</div>
+    <div class="watch-chart-facts">
+      <span>${esc([c.sector, c.industry].filter(Boolean).join(' · '))}</span>
+      <span>Market cap ${money(c.cap)} · ${fmt(c.topics.length)} filing topics</span>
+    </div>
+    ${market.noteSummary(c)}
     ${market.priceChart(c)}
   </article>`;
 }
@@ -510,7 +483,7 @@ function directory() {
  ${
    rows
      .slice(offset, offset + pageSize)
-     .map((r, i) => resultRow(r, i + offset, research))
+     .map((r, i) => resultRow(r, i + offset, research, watch))
      .join('') ||
    `<div class="empty">${icon(watch ? 'Bookmark' : 'SearchX', 30)}<h3>${!sourceRows.length ? (watch ? 'Your watchlist is empty' : 'No similar companies found for ' + state.t) : 'No companies match these filters'}</h3>${!sourceRows.length ? (watch ? '<p>Select the bookmark next to a company to save it here.</p>' : '<p>We couldn’t find another company with a matching industry category or enough shared filing topics and similar wording.</p>') + btn('browse', 'Browse companies', 'primary') : btn('resetFilters', 'Clear filters', 'outline')}</div>`
  }

@@ -78,6 +78,72 @@ const market = (() => {
     return [...saved];
   }
 
-  return { micro, matches, symbol, priceChart, storedList, bookmarks };
+  function companyFacts(c, money) {
+    return [
+      ['Market cap', money(c.cap)],
+      ['Sector', c.sector],
+      ['Industry', c.industry],
+      ['Subindustry', c.subindustry !== c.industry ? c.subindustry : ''],
+      ['Based on', c.classificationSource],
+      ['Exchange', c.exchange],
+      ['Country', c.country],
+      ['Headquarters', c.location],
+      ['Other tickers', Array.isArray(c.aliases) ? c.aliases.join(', ') : c.aliases],
+      ['Added from SEC', c.added],
+    ].filter(([, value]) => value);
+  }
+
+  const noteKey = (c) => 'atlas-note:' + c.cik;
+  function noteSummary(c) {
+    let note;
+    try {
+      note = localStorage.getItem(noteKey(c));
+    } catch {
+      return '';
+    }
+    if (!note?.trim()) return '';
+    const safe = note.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return '<div class="note-summary"><b>Investment notes</b><p>' + safe + '</p></div>';
+  }
+
+  const noteEditor = `<div class="company-notes">
+    <label for="companyNotes">Investment notes</label>
+    <textarea id="companyNotes" rows="3" aria-describedby="notesStatus"
+      placeholder="What makes this company worth a closer look?"></textarea>
+    <small id="notesStatus" role="status">Saved in this browser</small>
+  </div>`;
+
+  function bindNoteEditor(container, c) {
+    const notes = container.querySelector('#companyNotes');
+    const status = container.querySelector('#notesStatus');
+    const key = noteKey(c);
+    try {
+      notes.value = localStorage.getItem(key) || '';
+    } catch {
+      status.textContent = 'Browser storage is unavailable';
+    }
+    notes.oninput = () => {
+      try {
+        if (notes.value) localStorage.setItem(key, notes.value);
+        else localStorage.removeItem(key);
+        status.textContent = 'Saved in this browser';
+      } catch {
+        status.textContent = 'Note could not be saved';
+      }
+    };
+  }
+
+  return {
+    micro,
+    matches,
+    symbol,
+    priceChart,
+    storedList,
+    bookmarks,
+    companyFacts,
+    noteSummary,
+    noteEditor,
+    bindNoteEditor,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = market;
