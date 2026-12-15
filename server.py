@@ -34,6 +34,7 @@ class Atlas:
             additions = durable.cached_listings(db)
             self.listing_seq = additions[-1]["seq"] if additions else 0
             listings.merge(rows, additions)
+            listings.apply_listing_changes(rows)
             self.filing_seq = coverage.attach(rows, db)
             store.sync(db, rows)
             self.market = {

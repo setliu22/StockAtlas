@@ -12,6 +12,49 @@ from pipeline import annual, durable, listings, scheduled, store
 
 
 class Discovery(unittest.TestCase):
+    def test_reconcile_delistings_aliases_and_ticker_changes(self):
+        companies = {
+            "1": dict(ticker="DEAD", aliases=[]),
+            "2": dict(ticker="LIVE", aliases=["GONE"]),
+            "3": dict(ticker="OLD", aliases=[]),
+            "4": dict(ticker="WAIT", aliases=[]),
+            "5": dict(ticker="REUSE", aliases=[]),
+        }
+        directory = {
+            "fields": ["cik", "ticker", "name", "exchange"],
+            "data": [
+                [1, "DEAD", "Former listing", "OTC"],
+                [2, "LIVE", "Listed", "Nasdaq"],
+                [3, "NEW", "Renamed", "Nasdaq"],
+                [6, "REUSE", "Unrelated issuer", "Nasdaq"],
+            ],
+        }
+        equities = dict.fromkeys(["LIVE", "NEW", "WAIT", "REUSE"], "NASDAQ")
+        changes = listings.listing_changes(companies, directory, equities, equities)
+        listings.apply_listing_changes(companies, changes)
+        self.assertEqual(set(companies), {"2", "3", "4"})
+        self.assertEqual(companies["2"]["aliases"], [])
+        self.assertEqual(companies["3"]["ticker"], "NEW")
+        self.assertEqual(companies["4"]["ticker"], "WAIT")
+
+    def test_delisted_company_is_removed_from_existing_index(self):
+        from server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.db"
+            first = create_app(path).test_client()
+            company = first.get("/api/company/ANF").get_json()["company"]
+            with patch.object(listings, "LISTING_CHANGES", Path(tmp) / "changes.json"):
+                listings.LISTING_CHANGES.write_text(json.dumps({company["cik"]: None}))
+                client = create_app(path).test_client()
+                self.assertEqual(client.get("/api/company/ANF").status_code, 404)
+                self.assertEqual(client.get("/api/network/" + company["cik"]).status_code, 404)
+                for endpoint in ("catalog", "network"):
+                    rows = client.get("/api/" + endpoint).get_json()["companies"]
+                    self.assertNotIn("ANF", {r["ticker"] for r in rows})
+                hits = client.get("/api/search?mode=auto&q=ANF").get_json()
+                self.assertNotIn("ANF", {r["ticker"] for r in hits})
+
     def test_equity_screen_and_issuer_verification(self):
         symbols = listings.equity_symbols(
             "nasdaqlisted",

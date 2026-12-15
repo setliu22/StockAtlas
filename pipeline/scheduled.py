@@ -66,6 +66,7 @@ if __name__ == "__main__":
     )
     url = os.environ["ATLAS_INGEST_URL"]
     listings.merge(rows, durable.listings(url))
+    listings.apply_listing_changes(rows)
     tickers = os.environ.get("ATLAS_TICKERS", "").upper().replace(",", " ").split()
     if tickers:
         by_ticker = {c["ticker"]: cik for cik, c in rows.items()}

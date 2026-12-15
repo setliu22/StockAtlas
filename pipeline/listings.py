@@ -15,6 +15,7 @@ from pipeline import durable, store
 from pipeline.classification import classify
 
 DIRECTORY = "https://www.sec.gov/files/company_tickers_exchange.json"
+LISTING_CHANGES = Path(__file__).with_name("listing_changes.json")
 EXCHANGES = {
     "Nasdaq": "NASDAQ",
     "NYSE": "NYSE",
@@ -54,7 +55,7 @@ VENUES = {
 }
 
 
-def equity_symbols(name, text):
+def equity_symbols(name, text, *, include_all=False):
     """The SEC file includes ETFs, warrants and exchange-listed debt."""
     nasdaq = name == "nasdaqlisted"
     column = "Symbol" if nasdaq else "ACT Symbol"
@@ -63,9 +64,10 @@ def equity_symbols(name, text):
         venue = "NASDAQ" if nasdaq else VENUES.get(row["Exchange"])
         if (
             venue
-            and row["ETF"] == "N"
             and row["Test Issue"] == "N"
-            and not NON_EQUITY.search(row["Security Name"])
+            and (include_all or (
+                row["ETF"] == "N" and not NON_EQUITY.search(row["Security Name"])
+            ))
         ):
             symbols[row[column].replace(".", "-")] = venue
     if not symbols:
@@ -75,13 +77,15 @@ def equity_symbols(name, text):
 
 def securities():
     symbols = {}
+    listed = {}
     for name in ("nasdaqlisted", "otherlisted"):
         response = requests.get(
             f"https://www.nasdaqtrader.com/dynamic/SymDir/{name}.txt", timeout=30
         )
         response.raise_for_status()
         symbols.update(equity_symbols(name, response.text))
-    return symbols
+        listed.update(equity_symbols(name, response.text, include_all=True))
+    return symbols, listed
 
 
 def matches_venue(exchange, venue):
@@ -144,9 +148,7 @@ def verify(cik, symbols, submission):
     return None
 
 
-def discover(companies, client):
-    directory = json.loads(client.get(DIRECTORY))
-    equities = securities()
+def discover(companies, client, directory, equities):
     groups = candidates(directory, companies, equities)
     print(len(groups), "unseen issuers to check", flush=True)
 
@@ -173,6 +175,66 @@ def discover(companies, client):
 
 def packaged():
     return json.loads(Path(__file__).with_name("listings_snapshot.json").read_text())
+
+
+def listing_changes(companies, directory, equities, listed, previous=None):
+    """A missing symbol needs confirmation from both complete listing feeds."""
+    sec = defaultdict(dict)
+    owners = defaultdict(set)
+    for values in directory["data"]:
+        row = dict(zip(directory["fields"], values, strict=True))
+        symbol = (row["ticker"] or "").replace(".", "-")
+        if row["exchange"] in EXCHANGES and symbol:
+            cik = str(int(edgar.normalize_cik(row["cik"])))
+            sec[cik][symbol] = row["exchange"]
+            owners[symbol].add(cik)
+    changes = {}
+    previously_removed = {cik for cik, change in (previous or {}).items() if change is None}
+    for cik, c in companies.items():
+        known = [c["ticker"], *c["aliases"]]
+        present = [] if cik in previously_removed else [
+            t for t in known
+            if t.replace(".", "-") in sec[cik]
+            or (t.replace(".", "-") in listed and not (owners[t.replace(".", "-")] - {cik}))
+        ]
+        if not present:
+            replacements = [
+                t for t, venue in sorted(sec[cik].items())
+                if SYMBOL.fullmatch(t) and matches_venue(venue, equities.get(t))
+                and owners[t] == {cik}
+            ]
+            if replacements:
+                present = [t.replace("-", ".") for t in replacements]
+            elif cik in previously_removed:
+                changes[cik] = None
+                continue
+            elif any(t not in listed or t in equities for t in sec[cik]):
+                # The issuer still has a reported exchange listing. Wait for agreement.
+                continue
+            else:
+                changes[cik] = None
+                continue
+        if present != known:
+            ticker = present[0]
+            changes[cik] = dict(ticker=ticker, aliases=present[1:])
+            if ticker != c["ticker"]:
+                venue = listed.get(ticker.replace(".", "-")) or EXCHANGES.get(
+                    sec[cik].get(ticker.replace(".", "-"))
+                )
+                if venue:
+                    changes[cik]["exchange"] = venue
+    return changes
+
+
+def apply_listing_changes(companies, changes=None):
+    if changes is None:
+        changes = json.loads(LISTING_CHANGES.read_text())
+    for cik, change in changes.items():
+        if cik in companies:
+            if change is None:
+                del companies[cik]
+            else:
+                companies[cik].update(change)
 
 
 def merge(companies, listings):
@@ -203,10 +265,27 @@ def merge(companies, listings):
 
 def run(url, client):
     companies = store.records()
+    merge(companies, packaged())
     merge(companies, durable.listings(url))
+    directory = json.loads(client.get(DIRECTORY))
+    equities, listed = securities()
+    if len(directory.get("data", [])) < 5000 or len(listed) < 5000:
+        raise ValueError("Listing feeds are incomplete")
+    previous = json.loads(LISTING_CHANGES.read_text())
+    changes = listing_changes(companies, directory, equities, listed, previous)
+    removed = sum(
+        change is None and (cik not in previous or previous[cik] is not None)
+        for cik, change in changes.items()
+    )
+    if removed > len(companies) / 10:
+        raise ValueError("Unusually many missing issuers; check listing feed coverage")
+    apply_listing_changes(companies, changes)
+    if len({c["ticker"] for c in companies.values()}) != len(companies):
+        raise ValueError("Listing reconciliation produced duplicate primary symbols")
     counts = Counter()
     batch = []
-    for status, row in discover(companies, client):
+    # Existing CIKs are resolved by the listing snapshot even if their ticker changed.
+    for status, row in discover(companies, client, directory, equities):
         counts[status] += 1
         if row:
             batch.append(row)
@@ -222,6 +301,8 @@ def run(url, client):
         >= sum(counts[k] for k in ("failed", "verified", "excluded")) / 10
     ):
         raise SystemExit("At least 10% of listing checks failed")
+    LISTING_CHANGES.write_text(json.dumps(changes, sort_keys=True, indent=2) + "\n")
+    print(removed, "new removals;", len(changes), "issuer listing overrides", flush=True)
 
 
 if __name__ == "__main__":
