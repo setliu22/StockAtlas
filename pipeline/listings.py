@@ -282,6 +282,8 @@ def run(url, client):
     apply_listing_changes(companies, changes)
     if len({c["ticker"] for c in companies.values()}) != len(companies):
         raise ValueError("Listing reconciliation produced duplicate primary symbols")
+    LISTING_CHANGES.write_text(json.dumps(changes, sort_keys=True, indent=2) + "\n")
+    print(removed, "new removals;", len(changes), "issuer listing overrides", flush=True)
     counts = Counter()
     batch = []
     # Existing CIKs are resolved by the listing snapshot even if their ticker changed.
@@ -301,8 +303,6 @@ def run(url, client):
         >= sum(counts[k] for k in ("failed", "verified", "excluded")) / 10
     ):
         raise SystemExit("At least 10% of listing checks failed")
-    LISTING_CHANGES.write_text(json.dumps(changes, sort_keys=True, indent=2) + "\n")
-    print(removed, "new removals;", len(changes), "issuer listing overrides", flush=True)
 
 
 if __name__ == "__main__":
